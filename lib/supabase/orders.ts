@@ -98,9 +98,13 @@ export async function getOrders(userId: string) {
         created_at,
         order_items (
           id,
+          product_id,
           product_name,
           product_price,
-          quantity
+          quantity,
+          products (
+            image_url
+          )
         )
       `)
       .eq('user_id', userId)

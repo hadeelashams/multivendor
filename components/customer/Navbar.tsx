@@ -35,23 +35,24 @@ export default function Navbar() {
 
   return (
     <div className="w-full">
-      {/* Minimalist Header */}
-      <nav className="h-16 bg-gradient-to-r from-[#d4f1ed] to-[#c8e6e0] border-b border-[#b8dfd8] px-6 lg:px-12 flex items-center justify-between sticky top-0 z-[100]">
+      {/* Modern Header */}
+      <nav className="h-16 bg-slate-900 border-b border-slate-800 px-6 lg:px-12 flex items-center justify-between sticky top-0 z-[100]">
         {/* Logo */}
-        <Link href="/" className="flex items-center">
-          <svg className="w-8 h-8 text-[#1a6b5e]" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/>
-          </svg>
+        <Link href="/" className="flex items-center gap-2 group">
+          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center group-hover:bg-blue-700 transition-colors">
+            <span className="text-white font-black text-lg">M</span>
+          </div>
+          <span className="text-white font-black text-xl tracking-tighter hidden sm:inline">Mixtas</span>
         </Link>
 
         {/* Center Navigation */}
-        <div className="hidden md:flex items-center gap-10 text-sm font-bold text-[#333]">
+        <div className="hidden md:flex items-center gap-10 text-sm font-bold text-slate-300">
           <Link 
             href="/" 
             className={`transition-colors ${
               isActive('/') 
-                ? 'text-[#1a6b5e] border-b-2 border-[#1a6b5e] pb-1' 
-                : 'hover:text-[#1a6b5e]'
+                ? 'text-blue-400 border-b-2 border-blue-400 pb-1' 
+                : 'hover:text-white'
             }`}
           >
             Home
@@ -60,18 +61,18 @@ export default function Navbar() {
             href="/product" 
             className={`transition-colors ${
               isActive('/product') 
-                ? 'text-[#1a6b5e] border-b-2 border-[#1a6b5e] pb-1' 
-                : 'hover:text-[#1a6b5e]'
+                ? 'text-blue-400 border-b-2 border-blue-400 pb-1' 
+                : 'hover:text-white'
             }`}
           >
-            Product
+            Products
           </Link>
           <Link 
             href="/wishlist" 
             className={`flex items-center gap-1 transition-colors ${
               isActive('/wishlist') 
-                ? 'text-[#1a6b5e] border-b-2 border-[#1a6b5e] pb-1' 
-                : 'hover:text-[#1a6b5e]'
+                ? 'text-blue-400 border-b-2 border-blue-400 pb-1' 
+                : 'hover:text-white'
             }`}
           >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -83,12 +84,12 @@ export default function Navbar() {
             href="/cart" 
             className={`flex items-center gap-1 transition-colors ${
               isActive('/cart') 
-                ? 'text-[#1a6b5e] border-b-2 border-[#1a6b5e] pb-1' 
-                : 'hover:text-[#1a6b5e]'
+                ? 'text-blue-400 border-b-2 border-blue-400 pb-1' 
+                : 'hover:text-white'
             }`}
           >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M9 2c-1.05 0-2.05.216-2.99.584-1.35.544-2.55 1.53-3.34 2.77C1.04 6.83.5 8.46.5 10.25c0 4.93 3.81 8.97 8.68 9.23v1.52h2.64v-1.52c4.87-.26 8.68-4.3 8.68-9.23 0-1.79-.54-3.42-1.46-4.89-.79-1.24-1.99-2.23-3.34-2.77C17.05 2.216 16.05 2 15 2H9zm-.32 6h6.64c1.1 0 2 .9 2 2v2c0 1.1-.9 2-2 2H8.68c-1.1 0-2-.9-2-2v-2c0-1.1.9-2 2-2z"/>
+              <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/>
             </svg>
             Cart
           </Link>
@@ -97,35 +98,33 @@ export default function Navbar() {
               href="/orders" 
               className={`transition-colors ${
                 isActive('/orders') 
-                  ? 'text-[#1a6b5e] border-b-2 border-[#1a6b5e] pb-1' 
-                  : 'hover:text-[#1a6b5e]'
+                  ? 'text-blue-400 border-b-2 border-blue-400 pb-1' 
+                  : 'hover:text-white'
               }`}
             >
               Orders
             </Link>
           )}
-          <Link href="#" className="hover:text-[#1a6b5e] transition-colors">About</Link>
-          <Link href="#" className="hover:text-[#1a6b5e] transition-colors">Contact</Link>
         </div>
 
         {/* Right Section - Search and Profile */}
         <div className="flex items-center gap-4">
           {/* Search Input */}
-          <div className="hidden sm:flex items-center bg-white px-3 py-2 rounded-lg border border-[#b8dfd8] focus-within:border-[#1a6b5e]">
+          <div className="hidden sm:flex items-center bg-slate-800 px-3 py-2 rounded-lg border border-slate-700 focus-within:border-blue-500 transition-colors">
             <input 
               type="text" 
-              placeholder="Type here" 
-              className="bg-transparent border-none text-xs w-40 focus:ring-0 focus:outline-none placeholder:text-[#1a6b5e]" 
+              placeholder="Search..." 
+              className="bg-transparent border-none text-xs w-40 text-white focus:ring-0 focus:outline-none placeholder:text-slate-500" 
             />
-            <svg className="w-4 h-4 text-[#1a6b5e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-slate-500 hover:text-blue-400 transition-colors cursor-pointer" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
 
           {/* Profile Icon */}
-          <div className="flex items-center justify-center w-8 h-8 bg-[#d4a574] text-white rounded-full cursor-pointer hover:bg-[#1a6b5e] transition-colors">
+          <div className="flex items-center justify-center w-8 h-8 bg-blue-600 text-white rounded-lg cursor-pointer hover:bg-blue-700 transition-colors">
             {customer ? (
-              <span className="text-xs font-bold">{customer.full_name.charAt(0).toUpperCase()}</span>
+              <span className="text-xs font-bold">{customer.full_name?.charAt(0).toUpperCase()}</span>
             ) : (
               <Link href="/login">
                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -138,7 +137,7 @@ export default function Navbar() {
           {customer && (
             <button 
               onClick={handleLogout}
-              className="text-[10px] font-bold text-rose-500 hover:text-rose-600 uppercase tracking-tighter"
+              className="text-xs font-bold text-red-400 hover:text-red-300 uppercase tracking-tighter transition-colors"
             >
               Logout
             </button>

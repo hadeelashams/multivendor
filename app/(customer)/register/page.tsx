@@ -58,16 +58,16 @@ export default function CustomerRegisterPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-sans">
-      <div className="max-w-4xl w-full bg-white rounded-[2.5rem] shadow-2xl shadow-emerald-100/50 overflow-hidden flex flex-col md:flex-row border border-slate-100">
+      <div className="max-w-4xl w-full bg-white rounded-[2.5rem] shadow-2xl shadow-blue-100/50 overflow-hidden flex flex-col md:flex-row border border-slate-100">
         {/* Left Side: Branding/Visual */}
-        <div className="md:w-5/12 bg-emerald-600 p-12 text-white flex flex-col justify-between relative overflow-hidden">
+        <div className="md:w-5/12 bg-blue-600 p-12 text-white flex flex-col justify-between relative overflow-hidden">
           <div className="relative z-10">
             <Link href="/" className="inline-flex items-center gap-2 mb-12 group">
               <div className="w-10 h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center font-black text-xl transition-transform group-hover:scale-110">M</div>
               <span className="font-bold tracking-tight text-xl">Multivendor</span>
             </Link>
             <h1 className="text-4xl font-black mb-6 tracking-tight leading-tight">Start your shopping journey today.</h1>
-            <p className="text-emerald-100 text-lg font-medium opacity-90 leading-relaxed">
+            <p className="text-blue-100 text-lg font-medium opacity-90 leading-relaxed">
               Join thousands of happy customers and discover unique products from verified sellers worldwide.
             </p>
           </div>
@@ -75,18 +75,18 @@ export default function CustomerRegisterPage() {
           <div className="relative z-10 pt-12">
             <div className="flex -space-x-4 mb-4">
               {[1, 2, 3, 4].map(i => (
-                <div key={i} className="w-10 h-10 rounded-full border-2 border-emerald-600 bg-emerald-500 overflow-hidden shadow-sm">
+                <div key={i} className="w-10 h-10 rounded-full border-2 border-blue-600 bg-blue-500 overflow-hidden shadow-sm">
                   <img src={`https://i.pravatar.cc/100?u=${i}`} alt="" />
                 </div>
               ))}
-              <div className="w-10 h-10 rounded-full border-2 border-emerald-600 bg-white/20 backdrop-blur-md flex items-center justify-center text-[10px] font-bold">+2k</div>
+              <div className="w-10 h-10 rounded-full border-2 border-blue-600 bg-white/20 backdrop-blur-md flex items-center justify-center text-[10px] font-bold">+2k</div>
             </div>
-            <p className="text-emerald-200 text-xs font-bold uppercase tracking-widest">Trusted by 2,000+ shoppers</p>
+            <p className="text-blue-200 text-xs font-bold uppercase tracking-widest">Trusted by 2,000+ shoppers</p>
           </div>
 
           {/* Decorative elements */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500 rounded-full blur-3xl -mr-20 -mt-20 opacity-50"></div>
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-emerald-400 rounded-full blur-2xl -ml-10 -mb-10 opacity-30"></div>
+          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500 rounded-full blur-3xl -mr-20 -mt-20 opacity-50"></div>
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-400 rounded-full blur-2xl -ml-10 -mb-10 opacity-30"></div>
         </div>
 
         {/* Right Side: Form */}
@@ -104,8 +104,8 @@ export default function CustomerRegisterPage() {
           )}
 
           {success && (
-            <div className="mb-8 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center gap-3 text-emerald-600 text-sm font-bold animate-in fade-in slide-in-from-top-2 duration-300">
-              <span className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center text-xs">✓</span>
+            <div className="mb-8 p-4 bg-blue-50 border border-blue-100 rounded-2xl flex items-center gap-3 text-blue-600 text-sm font-bold animate-in fade-in slide-in-from-top-2 duration-300">
+              <span className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center text-xs">✓</span>
               Account created! Redirecting to login...
             </div>
           )}
@@ -121,7 +121,7 @@ export default function CustomerRegisterPage() {
                   placeholder="John Doe"
                   value={formData.fullName}
                   onChange={handleChange}
-                  className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
+                  className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
                   suppressHydrationWarning={true}
                 />
               </div>
@@ -133,7 +133,7 @@ export default function CustomerRegisterPage() {
                   placeholder="+1 (555) 000-0000"
                   value={formData.phone}
                   onChange={handleChange}
-                  className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
+                  className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
                   suppressHydrationWarning={true}
                 />
               </div>
@@ -148,7 +148,7 @@ export default function CustomerRegisterPage() {
                 placeholder="john@example.com"
                 value={formData.email}
                 onChange={handleChange}
-                className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
+                className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
                 suppressHydrationWarning={true}
               />
             </div>
@@ -164,13 +164,13 @@ export default function CustomerRegisterPage() {
                     placeholder="••••••••"
                     value={formData.password}
                     onChange={handleChange}
-                    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-slate-700 font-medium placeholder:text-slate-300 pr-12"
+                    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700 font-medium placeholder:text-slate-300 pr-12"
                     suppressHydrationWarning={true}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors"
                     suppressHydrationWarning={true}
                   >
                     {showPassword ? (
@@ -191,13 +191,13 @@ export default function CustomerRegisterPage() {
                     placeholder="••••••••"
                     value={formData.confirmPassword}
                     onChange={handleChange}
-                    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-slate-700 font-medium placeholder:text-slate-300 pr-12"
+                    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700 font-medium placeholder:text-slate-300 pr-12"
                     suppressHydrationWarning={true}
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors"
                     suppressHydrationWarning={true}
                   >
                     {showConfirmPassword ? (
@@ -213,7 +213,7 @@ export default function CustomerRegisterPage() {
             <button
               disabled={loading}
               type="submit"
-              className="w-full py-5 bg-emerald-600 text-white font-black rounded-2xl hover:bg-emerald-700 shadow-xl shadow-emerald-200 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-lg tracking-tight mt-4"
+              className="w-full py-5 bg-blue-600 text-white font-black rounded-2xl hover:bg-blue-700 shadow-xl shadow-blue-200 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-lg tracking-tight mt-4"
               suppressHydrationWarning={true}
             >
               {loading ? (
@@ -226,7 +226,7 @@ export default function CustomerRegisterPage() {
 
             <p className="text-center text-slate-400 font-bold text-sm mt-8">
               Already have an account?{' '}
-              <Link href="/login" className="text-emerald-600 hover:underline">Sign In</Link>
+              <Link href="/login" className="text-blue-600 hover:underline">Sign In</Link>
             </p>
           </form>
         </div>
@@ -234,3 +234,5 @@ export default function CustomerRegisterPage() {
     </div>
   )
 }
+
+

@@ -51,9 +51,10 @@ CREATE POLICY "Users can update their own profile"
   USING (auth.uid() = id);
 
 -- RLS Policies for seller_profiles
-CREATE POLICY "Sellers can view their own seller profile"
+-- Allow anyone (authenticated or not) to view seller profiles
+CREATE POLICY "Anyone can view seller profiles"
   ON seller_profiles FOR SELECT
-  USING (auth.uid() = user_id);
+  USING (true);
 
 CREATE POLICY "Sellers can insert their own seller profile"
   ON seller_profiles FOR INSERT

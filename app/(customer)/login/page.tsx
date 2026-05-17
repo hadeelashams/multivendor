@@ -48,14 +48,14 @@ export default function CustomerLoginPage() {
       <div className="max-w-md w-full">
         <div className="text-center mb-10">
           <Link href="/" className="inline-flex items-center gap-2 mb-8 group">
-            <div className="w-12 h-12 bg-emerald-600 rounded-2xl flex items-center justify-center font-black text-2xl text-white shadow-lg shadow-emerald-200 transition-transform group-hover:scale-110">M</div>
-            <span className="font-bold tracking-tight text-2xl text-slate-900">Multivendor</span>
+            <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center font-black text-2xl text-white shadow-lg shadow-blue-200 transition-transform group-hover:scale-110">M</div>
+            <span className="font-bold tracking-tight text-2xl text-slate-900">Mixtas</span>
           </Link>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight">Welcome Back!</h1>
           <p className="text-slate-500 font-medium mt-2 text-lg">Happy to see you again.</p>
         </div>
 
-        <div className="bg-white rounded-[2.5rem] shadow-2xl shadow-emerald-100/50 border border-slate-100 p-10 md:p-12">
+        <div className="bg-white rounded-[2.5rem] shadow-2xl shadow-blue-100/50 border border-slate-100 p-10 md:p-12">
           {error && (
             <div className="mb-8 p-4 bg-rose-50 border border-rose-100 rounded-2xl flex items-center gap-3 text-rose-600 text-sm font-bold animate-in fade-in slide-in-from-top-2 duration-300">
               <span className="w-6 h-6 bg-rose-100 rounded-full flex items-center justify-center text-xs">!</span>
@@ -73,7 +73,7 @@ export default function CustomerLoginPage() {
                 placeholder="john@example.com"
                 value={formData.email}
                 onChange={handleChange}
-                className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
+                className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700 font-medium placeholder:text-slate-300"
                 suppressHydrationWarning={true}
               />
             </div>
@@ -81,7 +81,7 @@ export default function CustomerLoginPage() {
             <div className="space-y-2">
               <div className="flex justify-between items-center px-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Password</label>
-                <Link href="#" className="text-[10px] font-black text-emerald-600 uppercase tracking-widest hover:underline">Forgot?</Link>
+                <Link href="#" className="text-[10px] font-black text-blue-600 uppercase tracking-widest hover:underline">Forgot?</Link>
               </div>
               <div className="relative">
                 <input
@@ -91,13 +91,13 @@ export default function CustomerLoginPage() {
                   placeholder="••••••••"
                   value={formData.password}
                   onChange={handleChange}
-                  className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all text-slate-700 font-medium placeholder:text-slate-300 pr-14"
+                  className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-slate-700 font-medium placeholder:text-slate-300 pr-14"
                   suppressHydrationWarning={true}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors"
+                  className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors"
                   suppressHydrationWarning={true}
                 >
                   {showPassword ? (
@@ -112,7 +112,7 @@ export default function CustomerLoginPage() {
             <button
               disabled={loading}
               type="submit"
-              className="w-full py-5 bg-emerald-600 text-white font-black rounded-2xl hover:bg-emerald-700 shadow-xl shadow-emerald-200 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-lg tracking-tight mt-4"
+              className="w-full py-5 bg-blue-600 text-white font-black rounded-2xl hover:bg-blue-700 shadow-xl shadow-blue-200 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-lg tracking-tight mt-4"
               suppressHydrationWarning={true}
             >
               {loading ? (
@@ -144,7 +144,7 @@ export default function CustomerLoginPage() {
 
         <p className="text-center text-slate-400 font-bold text-sm mt-10">
           New to Multivendor?{' '}
-          <Link href="/register" className="text-emerald-600 hover:underline">Create Account</Link>
+          <Link href="/register" className="text-blue-600 hover:underline">Create Account</Link>
         </p>
 
         <p className="text-center text-slate-400 font-medium text-xs mt-12 opacity-50">

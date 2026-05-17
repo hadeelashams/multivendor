@@ -114,10 +114,10 @@ export default function ProductPage() {
 
       <main className="flex-1">
         {/* Page Header */}
-        <section className="bg-gradient-to-r from-[#d4f1ed] to-[#c8e6e0] px-6 lg:px-12 py-12">
+        <section className="bg-gradient-to-r from-blue-50 to-blue-100 px-6 lg:px-12 py-12">
           <div className="max-w-7xl mx-auto">
-            <h1 className="text-5xl font-black text-[#0f4c42] mb-4">Our Products</h1>
-            <p className="text-[#1a6b5e] font-medium">Discover our amazing collection of fashion, footwear, bags and more</p>
+            <h1 className="text-5xl font-black text-blue-700 mb-4">Our Products</h1>
+            <p className="text-blue-600 font-medium">Discover our amazing collection of fashion, footwear, bags and more</p>
           </div>
         </section>
 
@@ -131,7 +131,7 @@ export default function ProductPage() {
                 placeholder="Search products..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full px-6 py-3 border border-[#b8dfd8] rounded-lg focus:outline-none focus:border-[#1a6b5e] focus:ring-2 focus:ring-[#d4f1ed] transition-all"
+                className="w-full px-6 py-3 border border-blue-200 rounded-lg focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-50 transition-all"
               />
             </div>
 
@@ -143,8 +143,8 @@ export default function ProductPage() {
                   onClick={() => setSelectedCategory(cat)}
                   className={`px-6 py-2 rounded-full font-bold text-sm transition-all ${
                     selectedCategory === cat
-                      ? 'bg-[#1a6b5e] text-white'
-                      : 'bg-[#d4f1ed] text-[#1a6b5e] hover:bg-[#c8e6e0]'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
                   }`}
                 >
                   {cat.charAt(0).toUpperCase() + cat.slice(1)}
@@ -169,7 +169,7 @@ export default function ProductPage() {
                     setSearchTerm('')
                     setSelectedCategory('all')
                   }}
-                  className="px-6 py-2 bg-[#1a6b5e] text-white rounded-lg font-bold hover:bg-[#0f4c42] transition-all"
+                  className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-all"
                 >
                   Clear Filters
                 </button>
@@ -201,13 +201,13 @@ export default function ProductPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <h3 className="font-bold text-slate-900 line-clamp-2 group-hover:text-[#1a6b5e] transition-colors">{product.name}</h3>
+                        <h3 className="font-bold text-slate-900 line-clamp-2 group-hover:text-blue-600 transition-colors">{product.name}</h3>
                         <p className="text-xs text-slate-500">{product.category}</p>
                         <p className="text-sm text-slate-600 line-clamp-2">{product.description}</p>
 
                         <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                           <div className="flex flex-col">
-                            <span className="text-lg font-black text-[#1a6b5e]">₹{product.price.toFixed(2)}</span>
+                            <span className="text-lg font-black text-blue-600">₹{product.price.toFixed(2)}</span>
                             <span className="text-[10px] text-slate-400 font-bold">{product.stock} in stock</span>
                           </div>
                           <div className="flex gap-2">
@@ -217,7 +217,7 @@ export default function ProductPage() {
                               className={`px-4 py-2 rounded-lg font-bold text-sm transition-all ${
                                 product.stock === 0
                                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                                  : 'bg-[#1a6b5e] text-white hover:bg-[#0f4c42] active:scale-95'
+                                  : 'bg-blue-600 text-white hover:bg-blue-700 active:scale-95'
                               }`}
                             >
                               Add to Cart
@@ -246,3 +246,5 @@ export default function ProductPage() {
     </div>
   )
 }
+
+

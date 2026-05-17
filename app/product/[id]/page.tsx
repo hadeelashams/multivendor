@@ -105,7 +105,7 @@ export default function ProductDetailPage() {
         <Navbar />
         <div className="flex-1 flex flex-col items-center justify-center">
           <p className="text-slate-500 font-medium mb-4">Product not found</p>
-          <Link href="/product" className="px-6 py-2 bg-[#1a6b5e] text-white rounded-lg font-bold hover:bg-[#0f4c42]">
+          <Link href="/product" className="px-6 py-2 bg-[blue-600] text-white rounded-lg font-bold hover:bg-[blue-700]">
             Back to Products
           </Link>
         </div>
@@ -178,11 +178,11 @@ export default function ProductDetailPage() {
         <div className="max-w-7xl mx-auto">
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-sm text-slate-600 mb-8">
-            <Link href="/" className="hover:text-[#1a6b5e]">Home</Link>
+            <Link href="/" className="hover:text-blue-600">Home</Link>
             <span>/</span>
-            <Link href="/product" className="hover:text-[#1a6b5e]">Products</Link>
+            <Link href="/product" className="hover:text-blue-600">Products</Link>
             <span>/</span>
-            <span className="text-[#1a6b5e] font-bold">{product.name}</span>
+            <span className="text-blue-600 font-bold">{product.name}</span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
@@ -197,7 +197,7 @@ export default function ProductDetailPage() {
                       onClick={() => setSelectedImage(idx)}
                       className={`w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all ${
                         selectedImage === idx
-                          ? 'border-[#1a6b5e] scale-105'
+                          ? 'border-blue-600 scale-105'
                           : 'border-slate-200 hover:border-slate-300 hover:scale-105'
                       }`}
                     >
@@ -213,7 +213,7 @@ export default function ProductDetailPage() {
                       onClick={() => setSelectedImage(images.length)}
                       className={`w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all ${
                         selectedImage === images.length
-                          ? 'border-[#1a6b5e] scale-105'
+                          ? 'border-blue-600 scale-105'
                           : 'border-slate-200 hover:border-slate-300 hover:scale-105'
                       }`}
                     >
@@ -229,7 +229,7 @@ export default function ProductDetailPage() {
 
               {/* Main Image - Right Side */}
               <div className="flex-1">
-                <div className="aspect-square bg-slate-100 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-[#d4f1ed]">
+                <div className="aspect-square bg-slate-100 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-blue-50">
                   <img
                     src={images[selectedImage]?.image_url || product.image_url || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=600'}
                     alt={product.name}
@@ -254,22 +254,22 @@ export default function ProductDetailPage() {
 
               {/* Seller Info */}
               {sellerName && (
-                <div className="flex items-center gap-3 p-4 bg-[#f0fffe] border border-[#d4f1ed] rounded-lg">
-                  <div className="w-10 h-10 bg-gradient-to-br from-[#1a6b5e] to-[#0f4c42] rounded-full flex items-center justify-center text-white font-bold">
+                <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-100 rounded-lg">
+                  <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full flex items-center justify-center text-white font-bold">
                     {sellerName.charAt(0).toUpperCase()}
                   </div>
                   <div className="flex-1">
                     <p className="text-xs text-slate-500 font-bold">Sold by</p>
                     <p className="text-sm font-black text-slate-900">{sellerName}</p>
                   </div>
-                  <button className="text-[#1a6b5e] font-bold text-sm hover:underline">Visit Store</button>
+                  <button className="text-[blue-600] font-bold text-sm hover:underline">Visit Store</button>
                 </div>
               )}
 
               {/* Price */}
               <div className="space-y-1">
                 <div className="flex items-center gap-3">
-                  <span className="text-3xl font-black text-[#1a6b5e]">₹{product.price}</span>
+                  <span className="text-3xl font-black text-blue-600">₹{product.price}</span>
                   <span className="text-xl text-slate-400 line-through">₹{(product.price * 1.2).toFixed(2)}</span>
                   <span className="px-3 py-1 bg-red-500 text-white text-sm font-bold rounded-full">20% OFF</span>
                 </div>
@@ -291,7 +291,7 @@ export default function ProductDetailPage() {
                       onClick={() => setSelectedColor(color)}
                       className={`w-12 h-12 rounded-full border-2 font-bold text-xs transition-all ${
                         selectedColor === color
-                          ? 'border-[#1a6b5e] scale-110'
+                          ? 'border-blue-600 scale-110'
                           : 'border-slate-300 hover:border-slate-400'
                       }`}
                       style={{
@@ -315,8 +315,8 @@ export default function ProductDetailPage() {
                       onClick={() => setSelectedSize(size)}
                       className={`py-2 px-4 rounded-lg font-bold border-2 transition-all ${
                         selectedSize === size
-                          ? 'bg-[#1a6b5e] text-white border-[#1a6b5e]'
-                          : 'bg-white text-slate-900 border-slate-300 hover:border-[#1a6b5e]'
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white text-slate-900 border-slate-300 hover:border-blue-600'
                       }`}
                     >
                       {size}
@@ -348,7 +348,7 @@ export default function ProductDetailPage() {
                   className={`flex-1 py-3 rounded-lg font-bold text-white transition-all ${
                     product.stock === 0 || cartLoading
                       ? 'bg-slate-400 cursor-not-allowed'
-                      : 'bg-[#1a6b5e] hover:bg-[#0f4c42] active:scale-95'
+                      : 'bg-blue-600 hover:bg-blue-700 active:scale-95'
                   }`}
                 >
                   {cartLoading ? 'Adding...' : product.stock === 0 ? 'Out of Stock' : 'Add to cart'}
@@ -359,7 +359,7 @@ export default function ProductDetailPage() {
                   className={`px-6 py-3 border-2 rounded-lg font-bold transition-all ${
                     inWishlist
                       ? 'border-rose-500 text-rose-500 bg-rose-50'
-                      : 'border-slate-300 hover:border-[#1a6b5e]'
+                      : 'border-slate-300 hover:border-blue-600'
                   }`}
                 >
                   {inWishlist ? '♥' : '♡'}
@@ -367,7 +367,7 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Delivery Info */}
-              <div className="bg-[#f0fffe] border border-[#d4f1ed] rounded-xl p-6 space-y-4">
+              <div className="bg-blue-50 border border-blue-100 rounded-xl p-6 space-y-4">
                 <h3 className="font-black text-slate-900">Delivery</h3>
                 <div className="space-y-3">
                   <div className="flex justify-between items-center text-sm">
@@ -386,7 +386,7 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Return Policy */}
-              <div className="bg-[#f0fffe] border border-[#d4f1ed] rounded-xl p-6 space-y-3">
+              <div className="bg-blue-50 border border-blue-100 rounded-xl p-6 space-y-3">
                 <h3 className="font-black text-slate-900">Return</h3>
                 <p className="text-sm text-slate-600">You have 30 days to return the item</p>
                 <ul className="text-sm text-slate-600 space-y-2 list-disc list-inside">

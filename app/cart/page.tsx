@@ -84,7 +84,7 @@ export default function CartPage() {
         <Navbar />
         <div className="flex-1 flex flex-col items-center justify-center">
           <p className="text-slate-500 font-medium mb-4">Please login to view your cart</p>
-          <Link href="/login" className="px-6 py-2 bg-[#1a6b5e] text-white rounded-lg font-bold hover:bg-[#0f4c42]">
+          <Link href="/login" className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700">
             Go to Login
           </Link>
         </div>
@@ -97,10 +97,10 @@ export default function CartPage() {
       <Navbar />
 
       <main className="flex-1">
-        <section className="bg-gradient-to-r from-[#d4f1ed] to-[#c8e6e0] px-6 lg:px-12 py-12">
+        <section className="bg-gradient-to-r from-blue-50 to-blue-100 px-6 lg:px-12 py-12">
           <div className="max-w-7xl mx-auto">
-            <h1 className="text-5xl font-black text-[#0f4c42] mb-2">Shopping Cart</h1>
-            <p className="text-[#1a6b5e] font-medium">{items.length} item{items.length !== 1 ? 's' : ''} in cart</p>
+            <h1 className="text-5xl font-black text-blue-700 mb-2">Shopping Cart</h1>
+            <p className="text-blue-600 font-medium">{items.length} item{items.length !== 1 ? 's' : ''} in cart</p>
           </div>
         </section>
 
@@ -109,7 +109,7 @@ export default function CartPage() {
             {items.length === 0 ? (
               <div className="text-center py-12">
                 <p className="text-slate-500 font-medium mb-4">Your cart is empty</p>
-                <Link href="/product" className="px-6 py-2 bg-[#1a6b5e] text-white rounded-lg font-bold hover:bg-[#0f4c42]">
+                <Link href="/product" className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700">
                   Continue Shopping
                 </Link>
               </div>
@@ -165,7 +165,7 @@ export default function CartPage() {
                 </div>
 
                 {/* Cart Summary */}
-                <div className="bg-[#f0fffe] border border-[#d4f1ed] rounded-xl p-6 h-fit">
+                <div className="bg-blue-50 border border-blue-100 rounded-xl p-6 h-fit">
                   <h2 className="font-black text-slate-900 mb-6">Order Summary</h2>
                   
                   <div className="space-y-3 mb-6 pb-6 border-b border-slate-200">
@@ -185,10 +185,10 @@ export default function CartPage() {
                   
                   <div className="flex justify-between mb-6 text-lg">
                     <span className="font-black">Total</span>
-                    <span className="font-black text-[#1a6b5e]">₹{(total * 1.05).toFixed(2)}</span>
+                    <span className="font-black text-blue-600">₹{(total * 1.05).toFixed(2)}</span>
                   </div>
                   
-                  <Link href="/checkout" className="w-full block text-center bg-[#1a6b5e] text-white font-bold py-3 rounded-lg hover:bg-[#0f4c42] transition-all mb-3">
+                  <Link href="/checkout" className="w-full block text-center bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-all mb-3">
                     Proceed to Checkout
                   </Link>
                   
@@ -207,3 +207,5 @@ export default function CartPage() {
     </div>
   )
 }
+
+
