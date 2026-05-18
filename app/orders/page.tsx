@@ -5,11 +5,42 @@ import Link from 'next/link'
 import Navbar from '@/components/customer/Navbar'
 import { getCurrentCustomer } from '@/lib/supabase/auth'
 import { getOrders } from '@/lib/supabase/orders'
+import { addReview } from '@/lib/supabase/reviews'
 
 export default function CustomerOrdersPage() {
   const [customer, setCustomer] = useState<any>(null)
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+
+  // Review Modal State
+  const [selectedProduct, setSelectedProduct] = useState<any | null>(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+  const [submittedProductIds, setSubmittedProductIds] = useState<string[]>([])
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedProduct) return
+    if (reviewRating < 1 || reviewRating > 5) {
+      alert('Please select a rating between 1 and 5')
+      return
+    }
+
+    setSubmittingReview(true)
+    const result = await addReview(selectedProduct.id, reviewRating, reviewComment)
+    setSubmittingReview(false)
+
+    if (result.success) {
+      alert('Thank you! Your review has been submitted.')
+      setSubmittedProductIds(prev => [...prev, selectedProduct.id])
+      setReviewComment('')
+      setReviewRating(5)
+      setSelectedProduct(null)
+    } else {
+      alert('Could not submit review: ' + result.message)
+    }
+  }
 
   useEffect(() => {
     async function fetchOrders() {
@@ -119,6 +150,23 @@ export default function CustomerOrdersPage() {
                       <div className="flex-1">
                         <p className="font-bold text-slate-900">{item.product_name}</p>
                         <p className="text-xs text-slate-500 mt-1">Quantity: {item.quantity}</p>
+                        
+                        {order.status === 'delivered' && (
+                          <div className="mt-3">
+                            {submittedProductIds.includes(item.product_id) ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+                                ✅ Review Submitted
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setSelectedProduct({ id: item.product_id, name: item.product_name, image: item.products?.image_url })}
+                                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-white bg-blue-50 hover:bg-blue-600 border border-blue-200 hover:border-blue-600 px-3 py-1.5 rounded-xl transition-all active:scale-95 shadow-sm"
+                              >
+                                ✍️ Write a Review
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {/* Price */}
@@ -134,6 +182,100 @@ export default function CustomerOrdersPage() {
           </div>
         )}
       </main>
+
+      {/* Review Submission Modal */}
+      {selectedProduct && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div 
+            className="absolute inset-0 bg-slate-900/40 backdrop-blur-md transition-opacity"
+            onClick={() => setSelectedProduct(null)}
+          ></div>
+          
+          <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col relative z-10 animate-in fade-in zoom-in duration-300 border border-slate-100">
+            {/* Modal Header */}
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-black text-slate-900 tracking-tight">Write a Review</h3>
+                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Share your product experience</p>
+              </div>
+              <button
+                onClick={() => setSelectedProduct(null)}
+                className="w-10 h-10 bg-slate-100 hover:bg-slate-200 rounded-full flex items-center justify-center text-slate-500 transition-all font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Body / Form */}
+            <form onSubmit={handleSubmitReview} className="p-6 space-y-6">
+              {/* Product Info Summary */}
+              <div className="flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                <div className="w-16 h-16 bg-slate-200 rounded-xl overflow-hidden flex-shrink-0">
+                  <img 
+                    src={selectedProduct.image || 'https://via.placeholder.com/96'} 
+                    alt={selectedProduct.name} 
+                    className="w-full h-full object-cover" 
+                  />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Reviewing product</p>
+                  <p className="text-sm font-black text-slate-800 line-clamp-1">{selectedProduct.name}</p>
+                </div>
+              </div>
+
+              {/* Rating Star Selection */}
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Overall Rating</label>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      className="text-4xl focus:outline-none transition-transform hover:scale-125 active:scale-95 animate-in"
+                    >
+                      <span className={star <= reviewRating ? 'text-amber-400' : 'text-slate-200'}>★</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Comment text area */}
+              <div>
+                <label htmlFor="modal-comment" className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Your Feedback</label>
+                <textarea
+                  id="modal-comment"
+                  rows={4}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="How is the quality, packaging, and delivery? Would you recommend this product?"
+                  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-2xl text-sm placeholder:text-slate-400 text-slate-800 outline-none focus:border-blue-500 focus:bg-white focus:ring-1 focus:ring-blue-500 transition-all font-medium"
+                  required
+                ></textarea>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white font-bold rounded-2xl transition-all flex items-center justify-center gap-2 shadow-md shadow-blue-200"
+                >
+                  {submittingReview && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>}
+                  Submit Review
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProduct(null)}
+                  className="px-6 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-2xl transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

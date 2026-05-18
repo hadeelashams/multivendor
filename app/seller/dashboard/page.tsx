@@ -6,7 +6,9 @@ import Link from 'next/link'
 import { getCurrentSeller, logoutSeller } from '@/lib/supabase/auth'
 import { getSellerProducts } from '@/lib/supabase/products'
 import ProductForm from '@/components/seller/ProductForm'
-import { getSellerOrders, updateOrderStatus } from '@/lib/supabase/orders'
+import { getSellerOrders } from '@/lib/supabase/orders'
+import { updateOrderStatusServer } from '@/lib/supabase/actions'
+import { getSellerProductReviews } from '@/lib/supabase/reviews'
 
 /**
  * Seller Dashboard Page
@@ -26,6 +28,46 @@ export default function SellerDashboardPage() {
   const [productCount, setProductCount] = useState(0)
   const [sellerOrders, setSellerOrders] = useState<any[]>([])
   const [ordersLoading, setOrdersLoading] = useState(false)
+  const [orderSearchQuery, setOrderSearchQuery] = useState('')
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all')
+  const [orderSortBy, setOrderSortBy] = useState('newest')
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
+  const [copiedText, setCopiedText] = useState<string | null>(null)
+  
+  // Reviews State
+  const [sellerReviews, setSellerReviews] = useState<any[]>([])
+  const [reviewsLoading, setReviewsLoading] = useState(false)
+  const [reviewSearchQuery, setReviewSearchQuery] = useState('')
+  const [reviewRatingFilter, setReviewRatingFilter] = useState('all')
+  const [reviewSortBy, setReviewSortBy] = useState('newest')
+
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text)
+    setCopiedText(text)
+    setTimeout(() => setCopiedText(null), 2000)
+  }
+
+  const formatRelativeDate = (dateString: string) => {
+    try {
+      const date = new Date(dateString)
+      const now = new Date()
+      const diffMs = now.getTime() - date.getTime()
+      const diffMins = Math.floor(diffMs / 60000)
+      const diffHours = Math.floor(diffMins / 60)
+      const diffDays = Math.floor(diffHours / 24)
+
+      if (diffMins < 1) return 'Just now'
+      if (diffMins < 60) return `${diffMins}m ago`
+      if (diffHours < 24) return `${diffHours}h ago`
+      if (diffDays === 1) return 'Yesterday'
+      if (diffDays < 7) return `${diffDays} days ago`
+      
+      return date.toLocaleDateString(undefined, { dateStyle: 'medium' })
+    } catch (e) {
+      return dateString
+    }
+  }
 
   const loadSellerData = useCallback(async () => {
     let isMounted = true
@@ -82,19 +124,51 @@ export default function SellerDashboardPage() {
     setOrdersLoading(false)
   }, [seller])
 
-  useEffect(() => {
-    if (activeTab === 'Orders') {
-      loadSellerOrders()
+  const loadSellerReviews = useCallback(async () => {
+    if (!seller?.profile?.id) return
+    setReviewsLoading(true)
+    const result = await getSellerProductReviews(seller.profile.id)
+    if (result.success) {
+      setSellerReviews(result.reviews)
     }
-  }, [activeTab, loadSellerOrders])
+    setReviewsLoading(false)
+  }, [seller])
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const tabParam = params.get('tab')
+      if (tabParam === 'orders') {
+        setActiveTab('Orders')
+      } else if (tabParam === 'dashboard') {
+        setActiveTab('Dashboard')
+      } else if (tabParam === 'reviews') {
+        setActiveTab('Reviews')
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (seller?.profile?.id) {
+      loadSellerOrders()
+      loadSellerReviews()
+    }
+  }, [seller, loadSellerOrders, loadSellerReviews])
 
   const handleUpdateStatus = async (orderId: string, newStatus: string) => {
-    const result = await updateOrderStatus(orderId, newStatus)
-    if (result.success) {
-      loadSellerOrders()
-      alert('Order status updated successfully!')
-    } else {
-      alert('Failed to update status: ' + result.message)
+    setUpdatingOrderId(orderId)
+    try {
+      const result = await updateOrderStatusServer(orderId, newStatus)
+      if (result.success) {
+        await loadSellerOrders()
+      } else {
+        const errorMsg = result.error || 'Unknown error occurred'
+        alert('Failed to update status: ' + errorMsg)
+        console.error('Status update failed:', result)
+      }
+    } catch (err) {
+      console.error('Error in status update:', err)
+    } finally {
+      setUpdatingOrderId(null)
     }
   }
 
@@ -157,18 +231,58 @@ export default function SellerDashboardPage() {
   const { profile, sellerProfile } = seller
 
   const navigationItems = [
-    { id: 'Dashboard', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>, label: 'Dashboard', href: '#' },
+    { id: 'Dashboard', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>, label: 'Dashboard', href: '/seller/dashboard?tab=dashboard' },
     { id: 'Stores', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>, label: 'Store Management', href: '#' },
     { id: 'Products', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>, label: 'Products', href: '/seller/products' },
-    { id: 'Orders', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>, label: 'Orders', href: '#' },
+    { id: 'Orders', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>, label: 'Orders', href: '/seller/dashboard?tab=orders' },
+    { id: 'Reviews', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>, label: 'Product Reviews', href: '/seller/dashboard?tab=reviews' },
     { id: 'Customers', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>, label: 'Customers', href: '#' },
   ]
 
+  const totalRevenue = sellerOrders.reduce((sum, order) => {
+    const orderRevenue = order.items.reduce((itemSum: number, item: any) => itemSum + item.subtotal, 0)
+    return sum + orderRevenue
+  }, 0)
+
+  const activeOrdersCount = sellerOrders.filter(o => o.status !== 'delivered' && o.status !== 'cancelled').length
+
+  const averageSellerRating = sellerReviews.length > 0
+    ? (sellerReviews.reduce((sum, r) => sum + r.rating, 0) / sellerReviews.length).toFixed(1)
+    : 'N/A'
+
   const stats = [
-    { label: 'Total Revenue', value: '$0.00', change: '+0%', icon: '💰', color: 'bg-emerald-500' },
-    { label: 'Active Orders', value: '0', change: 'Stable', icon: '📦', color: 'bg-blue-500' },
-    { label: 'Total Products', value: productCount.toString(), change: `+${productCount > 0 ? '100%' : '0%'}`, icon: '🏷️', color: 'bg-amber-500' },
-    { label: 'Average Rating', value: '0.0', change: 'No reviews', icon: '⭐', color: 'bg-purple-500' },
+    { 
+      label: 'Total Revenue', 
+      value: `₹${totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 
+      change: totalRevenue > 0 ? 'Verified' : 'Stable', 
+      icon: '💰', 
+      color: 'bg-emerald-500',
+      action: () => setActiveTab('Orders')
+    },
+    { 
+      label: 'Active Orders', 
+      value: activeOrdersCount.toString(), 
+      change: activeOrdersCount > 0 ? 'Action Required' : 'Stable', 
+      icon: '📦', 
+      color: 'bg-blue-500',
+      action: () => setActiveTab('Orders')
+    },
+    { 
+      label: 'Total Products', 
+      value: productCount.toString(), 
+      change: productCount > 0 ? `+${productCount}` : 'Stable', 
+      icon: '🏷️', 
+      color: 'bg-amber-500',
+      action: () => router.push('/seller/products')
+    },
+    { 
+      label: 'Average Rating', 
+      value: averageSellerRating, 
+      change: sellerReviews.length > 0 ? `${sellerReviews.length} Reviews` : 'No reviews', 
+      icon: '⭐', 
+      color: 'bg-purple-500',
+      action: () => setActiveTab('Reviews')
+    },
   ]
 
   return (
@@ -362,7 +476,10 @@ export default function SellerDashboardPage() {
               {stats.map((stat, idx) => (
                 <div
                   key={idx}
-                  className="bg-white rounded-2xl p-6 border border-slate-100 hover:border-indigo-100 transition-all hover:shadow-xl hover:shadow-slate-200/50 group cursor-default"
+                  onClick={typeof stat.action === 'function' ? stat.action : undefined}
+                  className={`bg-white rounded-2xl p-6 border border-slate-100 hover:border-indigo-100 transition-all hover:shadow-xl hover:shadow-slate-200/50 group ${
+                    typeof stat.action === 'function' ? 'cursor-pointer active:scale-95' : 'cursor-default'
+                  }`}
                 >
                   <div className="flex items-center justify-between mb-4">
                     <div className={`w-12 h-12 ${stat.color} rounded-xl flex items-center justify-center text-xl shadow-lg shadow-${stat.color.split('-')[1]}-200/50 group-hover:scale-110 transition-transform`}>
@@ -376,7 +493,13 @@ export default function SellerDashboardPage() {
                     <p className="text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">{stat.label}</p>
                     <div className="flex items-baseline gap-2">
                       <p className="text-2xl font-black text-slate-900 tracking-tight">{stat.value}</p>
-                      <p className={`text-[10px] font-bold ${stat.change.includes('+') ? 'text-emerald-500' : 'text-slate-400'}`}>
+                      <p className={`text-[10px] font-bold ${
+                        stat.change.includes('+') || stat.change === 'Verified' 
+                          ? 'text-emerald-500' 
+                          : stat.change === 'Action Required' 
+                            ? 'text-rose-500 font-extrabold animate-pulse' 
+                            : 'text-slate-400'
+                      }`}>
                         {stat.change}
                       </p>
                     </div>
@@ -513,103 +636,893 @@ export default function SellerDashboardPage() {
           </>
         )}
 
-        {activeTab === 'Orders' && (
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden p-8">
-            <div className="flex items-center justify-between mb-8 pb-6 border-b border-slate-100">
-              <div>
-                <h3 className="text-xl font-bold text-slate-900">Store Orders</h3>
-                <p className="text-sm text-slate-400">Manage orders placed for your products</p>
-              </div>
-              <button 
-                onClick={loadSellerOrders} 
-                className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl font-bold text-xs transition-all flex items-center gap-2"
-              >
-                Refresh Orders
-              </button>
-            </div>
+        {activeTab === 'Orders' && (() => {
+          const totalOrdersCount = sellerOrders.length
+          const pendingFulfillmentCount = sellerOrders.filter(o => o.status === 'pending' || o.status === 'processing').length
+          const completedOrdersCount = sellerOrders.filter(o => o.status === 'delivered').length
+          const cancelledOrdersCount = sellerOrders.filter(o => o.status === 'cancelled').length
+          
+          const totalRevenueValue = sellerOrders.reduce((sum, order) => {
+            return sum + order.items.reduce((itemSum: number, item: any) => itemSum + item.subtotal, 0)
+          }, 0)
+          
+          const avgOrderValue = totalOrdersCount > 0 ? totalRevenueValue / totalOrdersCount : 0
 
-            {ordersLoading ? (
-              <div className="py-12 flex justify-center items-center">
-                <div className="w-8 h-8 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin"></div>
-              </div>
-            ) : sellerOrders.length === 0 ? (
-              <div className="py-12 text-center text-slate-500 font-medium">
-                No orders have been placed for your products yet.
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {sellerOrders.map(order => (
-                  <div key={order.id} className="border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
-                    {/* Header */}
-                    <div className="bg-slate-50 px-6 py-4 flex flex-wrap justify-between items-center gap-4 border-b border-slate-100">
-                      <div className="flex items-center gap-6">
-                        <div>
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Order #</p>
-                          <p className="text-sm font-bold text-slate-800">{order.order_number}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Placed On</p>
-                          <p className="text-sm font-bold text-slate-800">
-                            {new Date(order.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Payment Method</p>
-                          <p className="text-sm font-bold text-slate-800 uppercase">{order.payment_method}</p>
-                        </div>
-                      </div>
+          // Search & Filter & Sort Logic
+          const filteredOrders = sellerOrders.filter(order => {
+            // Status Filter
+            if (orderStatusFilter !== 'all' && order.status !== orderStatusFilter) {
+              return false
+            }
+            
+            // Search Filter
+            if (orderSearchQuery.trim() !== '') {
+              const query = orderSearchQuery.toLowerCase()
+              const matchesOrderNumber = order.order_number?.toLowerCase().includes(query)
+              const matchesCustomer = order.shipping_address?.full_name?.toLowerCase().includes(query)
+              const matchesPhone = order.shipping_address?.phone?.toLowerCase().includes(query)
+              const matchesCity = order.shipping_address?.city?.toLowerCase().includes(query)
+              const matchesProducts = order.items.some((item: any) => item.product_name?.toLowerCase().includes(query))
+              return matchesOrderNumber || matchesCustomer || matchesPhone || matchesCity || matchesProducts
+            }
+            
+            return true
+          }).sort((a, b) => {
+            const valA = a.items.reduce((sum: number, item: any) => sum + item.subtotal, 0)
+            const valB = b.items.reduce((sum: number, item: any) => sum + item.subtotal, 0)
+            if (orderSortBy === 'newest') {
+              return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            } else if (orderSortBy === 'oldest') {
+              return new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+            } else if (orderSortBy === 'amount_desc') {
+              return valB - valA
+            } else if (orderSortBy === 'amount_asc') {
+              return valA - valB
+            }
+            return 0
+          })
 
-                      <div className="flex items-center gap-4">
-                        <span className="text-xs font-bold text-slate-400 uppercase">Status:</span>
-                        <select 
-                          value={order.status}
-                          onChange={(e) => handleUpdateStatus(order.id, e.target.value)}
-                          className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-indigo-500 cursor-pointer"
-                        >
-                          <option value="pending">Pending</option>
-                          <option value="processing">Processing</option>
-                          <option value="shipped">Shipped</option>
-                          <option value="delivered">Delivered</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      </div>
+          const getStatusStyles = (status: string) => {
+            switch(status) {
+              case 'pending': 
+                return {
+                  bg: 'bg-amber-50 text-amber-700 border-amber-200',
+                  dot: 'bg-amber-500',
+                  label: 'Pending',
+                  icon: '🕐'
+                }
+              case 'processing': 
+                return {
+                  bg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                  dot: 'bg-indigo-500',
+                  label: 'Processing',
+                  icon: '⚙️'
+                }
+              case 'shipped': 
+                return {
+                  bg: 'bg-purple-50 text-purple-700 border-purple-200',
+                  dot: 'bg-purple-500',
+                  label: 'Shipped',
+                  icon: '📦'
+                }
+              case 'delivered': 
+                return {
+                  bg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                  dot: 'bg-emerald-500',
+                  label: 'Delivered',
+                  icon: '✅'
+                }
+              case 'cancelled': 
+                return {
+                  bg: 'bg-slate-100 text-slate-600 border-slate-200',
+                  dot: 'bg-slate-400',
+                  label: 'Cancelled',
+                  icon: '❌'
+                }
+              default:
+                return {
+                  bg: 'bg-slate-50 text-slate-700 border-slate-200',
+                  dot: 'bg-slate-500',
+                  label: status,
+                  icon: '📄'
+                }
+            }
+          }
+
+          return (
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              {/* Order Stats Overview Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                  <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-indigo-500/5 to-transparent rounded-bl-[100px]" />
+                  <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Total Order Value</p>
+                  <p className="text-2xl font-black text-slate-900 tracking-tight">₹{totalRevenueValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                  <div className="mt-4 flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">All time</span>
+                    <span className="text-[10px] text-slate-400 font-medium">from {totalOrdersCount} orders</span>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                  <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-amber-500/5 to-transparent rounded-bl-[100px]" />
+                  <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Needs Fulfillment</p>
+                  <p className="text-2xl font-black text-amber-600 tracking-tight">{pendingFulfillmentCount}</p>
+                  <div className="mt-4 flex items-center gap-2">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${pendingFulfillmentCount > 0 ? 'bg-amber-100 text-amber-800 animate-pulse' : 'bg-slate-100 text-slate-600'}`}>
+                      {pendingFulfillmentCount > 0 ? 'Action required' : 'All caught up'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                  <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-emerald-500/5 to-transparent rounded-bl-[100px]" />
+                  <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Completed Orders</p>
+                  <p className="text-2xl font-black text-emerald-600 tracking-tight">{completedOrdersCount}</p>
+                  <div className="mt-4 flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Delivered</span>
+                    <span className="text-[10px] text-slate-400 font-medium">Success rate 100%</span>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                  <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-violet-500/5 to-transparent rounded-bl-[100px]" />
+                  <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Avg Order Value</p>
+                  <p className="text-2xl font-black text-slate-900 tracking-tight">₹{avgOrderValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
+                  <div className="mt-4 flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full">Average ticket</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Panel */}
+              <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden p-6 md:p-8">
+                {/* Panel Header */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-100 mb-6">
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900">Orders Management</h3>
+                    <p className="text-sm text-slate-400 mt-0.5">Filter, search, track, and update your customers' orders</p>
+                  </div>
+                  
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button 
+                      onClick={loadSellerOrders} 
+                      disabled={ordersLoading}
+                      className="px-4 py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl font-bold text-xs transition-all flex items-center gap-2 disabled:opacity-55 active:scale-95"
+                    >
+                      {ordersLoading ? (
+                        <span className="w-3.5 h-3.5 border-2 border-slate-500 border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89H18" />
+                        </svg>
+                      )}
+                      Sync Orders
+                    </button>
+                  </div>
+                </div>
+
+                {/* Filter Pills Tabs */}
+                <div className="flex flex-wrap gap-2 mb-6 pb-4 border-b border-slate-100">
+                  {[
+                    { id: 'all', label: 'All Orders', count: totalOrdersCount, color: 'text-indigo-600 bg-indigo-50 border-indigo-100' },
+                    { id: 'pending', label: 'Pending', count: sellerOrders.filter(o => o.status === 'pending').length, color: 'text-amber-700 bg-amber-50 border-amber-100' },
+                    { id: 'processing', label: 'Processing', count: sellerOrders.filter(o => o.status === 'processing').length, color: 'text-indigo-700 bg-indigo-50 border-indigo-100' },
+                    { id: 'shipped', label: 'Shipped', count: sellerOrders.filter(o => o.status === 'shipped').length, color: 'text-purple-700 bg-purple-50 border-purple-100' },
+                    { id: 'delivered', label: 'Delivered', count: sellerOrders.filter(o => o.status === 'delivered').length, color: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
+                    { id: 'cancelled', label: 'Cancelled', count: sellerOrders.filter(o => o.status === 'cancelled').length, color: 'text-slate-600 bg-slate-100 border-slate-200' }
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      onClick={() => {
+                        setOrderStatusFilter(tab.id)
+                        setExpandedOrderId(null)
+                      }}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all duration-200 flex items-center gap-2 ${
+                        orderStatusFilter === tab.id
+                          ? 'bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-900/10 scale-[1.02]'
+                          : 'bg-white border-slate-200 text-slate-500 hover:text-slate-950 hover:bg-slate-50'
+                      }`}
+                    >
+                      {tab.label}
+                      <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-black leading-none ${
+                        orderStatusFilter === tab.id 
+                          ? 'bg-white/20 text-white' 
+                          : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        {tab.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Toolbar: Search and Sort */}
+                <div className="flex flex-col sm:flex-row gap-4 mb-8">
+                  {/* Search Input */}
+                  <div className="flex-1 relative flex items-center">
+                    <svg className="absolute left-4 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input
+                      type="text"
+                      value={orderSearchQuery}
+                      onChange={(e) => setOrderSearchQuery(e.target.value)}
+                      placeholder="Search by Order #, customer name, phone, city or items..."
+                      className="w-full pl-11 pr-4 py-3 bg-slate-50 hover:bg-slate-100/50 border border-slate-200 rounded-2xl text-sm placeholder:text-slate-400 text-slate-800 outline-none focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all font-medium"
+                    />
+                    {orderSearchQuery && (
+                      <button
+                        onClick={() => setOrderSearchQuery('')}
+                        className="absolute right-4 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 flex items-center justify-center text-xs text-slate-600 transition-colors"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Sorting Select */}
+                  <div className="w-full sm:w-56 flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-400 whitespace-nowrap uppercase tracking-wider">Sort By:</span>
+                    <select
+                      value={orderSortBy}
+                      onChange={(e) => setOrderSortBy(e.target.value)}
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 cursor-pointer transition-all hover:bg-slate-50"
+                    >
+                      <option value="newest">🕒 Newest Placed</option>
+                      <option value="oldest">🗓️ Oldest Placed</option>
+                      <option value="amount_desc">💰 Amount: High to Low</option>
+                      <option value="amount_asc">💸 Amount: Low to High</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Result Count */}
+                {orderSearchQuery || orderStatusFilter !== 'all' || orderSortBy !== 'newest' ? (
+                  <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between">
+                    <p className="text-xs font-semibold text-blue-700">
+                      Found {filteredOrders.length} order{filteredOrders.length !== 1 ? 's' : ''} 
+                    </p>
+                    {(orderSearchQuery || orderStatusFilter !== 'all') && (
+                      <button 
+                        onClick={() => {
+                          setOrderSearchQuery('')
+                          setOrderStatusFilter('all')
+                          setOrderSortBy('newest')
+                        }}
+                        className="text-xs font-semibold text-blue-700 underline hover:no-underline"
+                      >
+                        Clear all filters
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+
+                {/* Orders Content Area */}
+                {ordersLoading ? (
+                  <div className="py-20 flex flex-col justify-center items-center">
+                    <div className="w-12 h-12 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin mb-4" />
+                    <p className="text-sm text-slate-400 font-bold uppercase tracking-wider animate-pulse">Retrieving order database...</p>
+                  </div>
+                ) : filteredOrders.length === 0 ? (
+                  <div className="py-16 text-center border-2 border-dashed border-slate-100 rounded-[2rem] p-10 bg-slate-50/50">
+                    <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
+                      <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                      </svg>
                     </div>
+                    <h4 className="font-bold text-slate-800 text-lg">No Matching Orders</h4>
+                    <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                      {orderSearchQuery || orderStatusFilter !== 'all' 
+                        ? "We couldn't find any orders matching your search filters. Try resetting them."
+                        : "Your store hasn't received any orders yet. As soon as a customer purchases your items, they'll show up here!"}
+                    </p>
+                    {(orderSearchQuery || orderStatusFilter !== 'all') && (
+                      <button
+                        onClick={() => {
+                          setOrderStatusFilter('all')
+                          setOrderSearchQuery('')
+                        }}
+                        className="mt-6 px-5 py-2.5 bg-indigo-600 text-white font-bold text-xs rounded-xl hover:bg-indigo-700 shadow-md shadow-indigo-200 transition-all active:scale-95"
+                      >
+                        Reset Search Filters
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {filteredOrders.map(order => {
+                      const isExpanded = expandedOrderId === order.id
+                      const statusInfo = getStatusStyles(order.status)
+                      const isUpdating = updatingOrderId === order.id
+                      const orderTotal = order.items.reduce((sum: number, item: any) => sum + item.subtotal, 0)
+                      const orderQty = order.items.reduce((sum: number, item: any) => sum + item.quantity, 0)
+                      
+                      // Next sequential action button logic
+                      let nextAction: { label: string; status: string; color: string; icon: string } | null = null
+                      if (order.status === 'pending') {
+                        nextAction = { label: 'Process Order', status: 'processing', color: 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-100', icon: '⚙️' }
+                      } else if (order.status === 'processing') {
+                        nextAction = { label: 'Dispatch Order', status: 'shipped', color: 'bg-purple-600 hover:bg-purple-700 text-white shadow-purple-100', icon: '📦' }
+                      } else if (order.status === 'shipped') {
+                        nextAction = { label: 'Mark Delivered', status: 'delivered', color: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-100', icon: '✅' }
+                      }
 
-                    {/* Order Details Body */}
-                    <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">Items Ordered</h4>
-                        <div className="space-y-3">
-                          {order.items.map((item: any) => (
-                            <div key={item.id} className="flex justify-between items-center bg-slate-50 p-3 rounded-xl">
-                              <div>
-                                <p className="text-sm font-bold text-slate-800">{item.product_name}</p>
-                                <p className="text-xs text-slate-500">Qty: {item.quantity} × ₹{item.product_price.toFixed(2)}</p>
+                      return (
+                        <div 
+                          key={order.id} 
+                          className={`border rounded-2xl overflow-hidden transition-all duration-300 relative ${
+                            isExpanded 
+                              ? 'border-indigo-200 shadow-lg shadow-indigo-100/50 bg-white ring-1 ring-indigo-500/10' 
+                              : 'border-slate-100 shadow-sm hover:border-slate-300 hover:shadow bg-white'
+                          }`}
+                        >
+                          {/* Order Main Summary Card Area */}
+                          <div 
+                            className="p-6 cursor-pointer"
+                            onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                          >
+                            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                              {/* Order Identifier & Date */}
+                              <div className="flex items-start gap-4">
+                                <div className="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center flex-shrink-0 text-xl font-bold border border-slate-100 text-slate-600">
+                                  📦
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-extrabold text-slate-900 tracking-tight text-base hover:text-indigo-600 transition-colors">
+                                      {order.order_number}
+                                    </span>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        handleCopy(order.order_number)
+                                      }}
+                                      className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+                                      title="Copy Order Number"
+                                    >
+                                      {copiedText === order.order_number ? (
+                                        <span className="text-[10px] text-emerald-500 font-extrabold flex items-center gap-0.5">
+                                          ✓ Copied
+                                        </span>
+                                      ) : (
+                                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                                        </svg>
+                                      )}
+                                    </button>
+                                  </div>
+                                  <div className="flex items-center gap-2 mt-1">
+                                    <span className="text-xs font-semibold text-slate-500">
+                                      {formatRelativeDate(order.created_at)}
+                                    </span>
+                                    <span className="text-[10px] text-slate-300">•</span>
+                                    <span className="text-xs text-slate-400 font-medium">
+                                      {new Date(order.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                                    </span>
+                                  </div>
+                                </div>
                               </div>
-                              <p className="text-sm font-black text-slate-900">₹{item.subtotal.toFixed(2)}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
 
-                      <div>
-                        <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">Shipping Details</h4>
-                        <div className="bg-slate-50 p-4 rounded-xl space-y-2 text-xs font-medium text-slate-700">
-                          <p className="font-bold text-slate-900 text-sm">{order.shipping_address?.full_name}</p>
-                          <p>📞 {order.shipping_address?.phone}</p>
-                          <p>🏠 {order.shipping_address?.address_line_1}</p>
-                          <p>{order.shipping_address?.city}, {order.shipping_address?.state} - {order.shipping_address?.postal_code}</p>
+                              {/* Customer Profile Details */}
+                              <div className="flex items-center gap-3 min-w-[200px]">
+                                <div className="w-10 h-10 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-xs font-bold text-indigo-700 flex-shrink-0">
+                                  {order.shipping_address?.full_name?.split(' ').map((n: string) => n[0]).join('').toUpperCase() || 'CU'}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-bold text-slate-800 truncate">{order.shipping_address?.full_name || 'Anonymous Customer'}</p>
+                                  <p className="text-xs text-slate-400 truncate mt-0.5">🏠 {order.shipping_address?.city}, {order.shipping_address?.state}</p>
+                                </div>
+                              </div>
+
+                              {/* Overlapping Product Images & Item Summary */}
+                              <div className="flex items-center gap-3">
+                                <div className="flex -space-x-3 overflow-hidden flex-shrink-0">
+                                  {order.items.slice(0, 3).map((item: any, idx: number) => (
+                                    <div 
+                                      key={item.id || idx} 
+                                      className="inline-block h-9 w-9 rounded-lg ring-2 ring-white overflow-hidden bg-slate-100 border border-slate-200"
+                                    >
+                                      {item.images && item.images.length > 0 ? (
+                                        <img src={item.images[0]} alt="" className="h-full w-full object-cover" />
+                                      ) : (
+                                        <div className="h-full w-full flex items-center justify-center text-xs">📦</div>
+                                      )}
+                                    </div>
+                                  ))}
+                                  {order.items.length > 3 && (
+                                    <div className="inline-block h-9 w-9 rounded-lg ring-2 ring-white bg-slate-800 flex items-center justify-center text-[10px] font-black text-white">
+                                      +{order.items.length - 3}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="hidden sm:block">
+                                  <p className="text-xs font-bold text-slate-700 truncate max-w-[150px]">
+                                    {order.items[0]?.product_name}
+                                  </p>
+                                  <p className="text-[10px] text-slate-400 mt-0.5">
+                                    {orderQty} {orderQty === 1 ? 'item' : 'items'} total
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Price Block & Payment Method */}
+                              <div className="text-left lg:text-right min-w-[120px]">
+                                <p className="text-base font-extrabold text-slate-900 tracking-tight">₹{orderTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                                <span className="inline-block text-[9px] font-black text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full uppercase tracking-wider mt-1">
+                                  💳 {order.payment_method}
+                                </span>
+                              </div>
+
+                              {/* Status Badge & Actions */}
+                              <div className="flex items-center gap-3 justify-between lg:justify-end flex-wrap">
+                                {/* Status badge */}
+                                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${statusInfo.bg}`}>
+                                  <span className={`w-2 h-2 rounded-full ${statusInfo.dot} ${order.status === 'pending' || order.status === 'processing' ? 'animate-pulse' : ''}`} />
+                                  {statusInfo.icon} {statusInfo.label}
+                                </span>
+
+                                {/* Next Step Button */}
+                                {nextAction && !isExpanded && (
+                                  <button
+                                    onClick={async (e) => {
+                                      e.stopPropagation()
+                                      if (nextAction) {
+                                        await handleUpdateStatus(order.id, nextAction.status)
+                                      }
+                                    }}
+                                    disabled={isUpdating}
+                                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50 ${nextAction.color}`}
+                                  >
+                                    {isUpdating ? (
+                                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                    ) : (
+                                      <span>{nextAction.icon}</span>
+                                    )}
+                                    {nextAction.label}
+                                  </button>
+                                )}
+
+                                {/* Expansion toggle caret */}
+                                <button className="p-1 text-slate-400 hover:text-slate-700 hidden lg:block transition-transform duration-300">
+                                  <svg 
+                                    className={`w-5 h-5 transition-transform duration-300 ${isExpanded ? 'rotate-180 text-indigo-500' : ''}`} 
+                                    fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                  >
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Expandable Order Details Panel */}
+                          {isExpanded && (
+                            <div className="border-t border-slate-100 bg-slate-50/50 p-6 md:p-8 animate-in fade-in slide-in-from-top-2 duration-300">
+                              {isUpdating && (
+                                <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
+                                  <div className="flex flex-col items-center">
+                                    <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-2" />
+                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider animate-pulse">Updating status...</p>
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                                {/* Col 1: Ordered Items details list */}
+                                <div className="xl:col-span-2 space-y-4">
+                                  <div className="flex items-center justify-between">
+                                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Ordered Inventory Items</h4>
+                                    <span className="text-xs text-indigo-600 font-bold bg-indigo-50 px-2 py-0.5 rounded-full">{order.items.length} unique items</span>
+                                  </div>
+                                  
+                                  <div className="space-y-3">
+                                    {order.items.map((item: any) => (
+                                      <div 
+                                        key={item.id} 
+                                        className="flex items-center gap-4 bg-white p-4 rounded-2xl border border-slate-100 hover:border-indigo-100 hover:shadow-sm transition-all"
+                                      >
+                                        {/* Product image */}
+                                        <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-50 border border-slate-200 flex-shrink-0">
+                                          {item.images && item.images.length > 0 ? (
+                                            <img src={item.images[0]} alt={item.product_name} className="w-full h-full object-cover" />
+                                          ) : (
+                                            <div className="w-full h-full flex items-center justify-center text-xl">📦</div>
+                                          )}
+                                        </div>
+
+                                        {/* Product info */}
+                                        <div className="flex-1 min-w-0">
+                                          <p className="text-sm font-bold text-slate-800 truncate">{item.product_name}</p>
+                                          <div className="flex items-center gap-3 mt-1 flex-wrap text-xs text-slate-500">
+                                            <p className="font-semibold text-slate-700">₹{item.product_price.toFixed(2)}</p>
+                                            <span className="text-slate-300">•</span>
+                                            <p>Quantity: <span className="font-bold text-slate-800">{item.quantity}</span></p>
+                                          </div>
+                                        </div>
+
+                                        {/* Subtotal */}
+                                        <div className="text-right">
+                                          <p className="text-sm font-black text-slate-900">₹{item.subtotal.toFixed(2)}</p>
+                                          <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mt-0.5">Item Subtotal</p>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  {/* Price calculation list card */}
+                                  <div className="bg-white p-6 rounded-2xl border border-slate-100 space-y-3">
+                                    <div className="flex justify-between text-xs font-semibold text-slate-500">
+                                      <span>Items Subtotal ({orderQty} qty)</span>
+                                      <span>₹{orderTotal.toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-xs font-semibold text-slate-500">
+                                      <span>Shipping Fee</span>
+                                      <span className="text-emerald-600 font-bold uppercase text-[10px] tracking-wide bg-emerald-50 px-2 py-0.5 rounded-full">Free shipping</span>
+                                    </div>
+                                    <div className="h-[1px] bg-slate-100 my-2" />
+                                    <div className="flex justify-between items-baseline">
+                                      <span className="text-sm font-bold text-slate-800">Total Settlement Value</span>
+                                      <span className="text-lg font-black text-indigo-600">₹{orderTotal.toFixed(2)}</span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Col 2 & 3: Shipping & Interactive Actions */}
+                                <div className="space-y-6">
+                                  {/* Shipping address info card */}
+                                  <div className="bg-white p-6 rounded-2xl border border-slate-100 space-y-4 font-medium">
+                                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Delivery Address</h4>
+                                    
+                                    <div className="space-y-3">
+                                      <p className="font-bold text-slate-800 text-sm">{order.shipping_address?.full_name}</p>
+                                      
+                                      <div className="flex items-start gap-2 text-xs text-slate-600">
+                                        <span className="mt-0.5">🏠</span>
+                                        <p className="leading-relaxed">
+                                          {order.shipping_address?.address_line_1}<br/>
+                                          {order.shipping_address?.city}, {order.shipping_address?.state} - <span className="font-bold text-slate-800">{order.shipping_address?.postal_code}</span>
+                                        </p>
+                                      </div>
+
+                                      <div className="flex items-center gap-2 text-xs text-slate-600">
+                                        <span>📞</span>
+                                        <a href={`tel:${order.shipping_address?.phone}`} className="font-semibold text-indigo-600 hover:underline">{order.shipping_address?.phone}</a>
+                                      </div>
+                                    </div>
+
+                                    {/* Action Buttons for address */}
+                                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                                      <button
+                                        onClick={() => handleCopy(`${order.shipping_address?.full_name}\n${order.shipping_address?.address_line_1}\n${order.shipping_address?.city}, ${order.shipping_address?.state} - ${order.shipping_address?.postal_code}\nPh: ${order.shipping_address?.phone}`)}
+                                        className="py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-[10px] font-black text-slate-600 tracking-wider uppercase transition-colors flex items-center justify-center gap-1 active:scale-95"
+                                      >
+                                        📋 Copy Details
+                                      </button>
+                                      <a
+                                        href={`https://maps.google.com/?q=${encodeURIComponent(`${order.shipping_address?.address_line_1}, ${order.shipping_address?.city}, ${order.shipping_address?.state} - ${order.shipping_address?.postal_code}`)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-[10px] font-black text-slate-600 tracking-wider uppercase transition-colors flex items-center justify-center gap-1 text-center active:scale-95"
+                                      >
+                                        📍 Locate on Map
+                                      </a>
+                                    </div>
+                                  </div>
+
+                                  {/* Update Order Status stepper & control */}
+                                  <div className="bg-white p-6 rounded-2xl border border-slate-100 space-y-4">
+                                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Order Progress</h4>
+                                    
+                                    {/* Custom Visual Stepper Timeline */}
+                                    <div className="relative pl-6 space-y-4 py-2 font-medium">
+                                      <div className="absolute left-2.5 top-2.5 bottom-2.5 w-0.5 bg-slate-200" />
+                                      
+                                      {[
+                                        { key: 'pending', label: 'Placed & Awaiting Action', desc: 'Order received', active: true },
+                                        { key: 'processing', label: 'In Processing / Packaging', desc: 'Prepped for dispatch', active: ['processing', 'shipped', 'delivered'].includes(order.status) },
+                                        { key: 'shipped', label: 'Dispatched & Shipping', desc: 'Handed over to carrier', active: ['shipped', 'delivered'].includes(order.status) },
+                                        { key: 'delivered', label: 'Delivered Successfully', desc: 'Completed and closed', active: order.status === 'delivered' }
+                                      ].map((step, stepIdx) => (
+                                        <div key={step.key} className="relative flex gap-3 text-xs">
+                                          {/* Circle dot marker */}
+                                          <div className={`absolute -left-[20px] w-2.5 h-2.5 rounded-full border-2 transition-all ${
+                                            step.active 
+                                              ? 'bg-indigo-600 border-indigo-600 scale-110 shadow shadow-indigo-200' 
+                                              : 'bg-white border-slate-300'
+                                          }`} />
+                                          <div>
+                                            <p className={`font-bold ${step.active ? 'text-slate-800' : 'text-slate-400'}`}>
+                                              {step.label}
+                                            </p>
+                                            <p className="text-[10px] text-slate-400 mt-0.5">{step.desc}</p>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+
+                                    <div className="pt-4 border-t border-slate-100">
+                                      <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2">Change Order Status</p>
+                                      
+                                      <div className="grid grid-cols-1 gap-2">
+                                        <select 
+                                          value={order.status}
+                                          onChange={(e) => handleUpdateStatus(order.id, e.target.value)}
+                                          className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:outline-none focus:border-indigo-500 focus:bg-white cursor-pointer transition-all hover:bg-slate-100/50"
+                                        >
+                                          <option value="pending">🕐 Pending Action</option>
+                                          <option value="processing">⚙️ Start Processing</option>
+                                          <option value="shipped">📦 Dispatched / Shipped</option>
+                                          <option value="delivered">✅ Delivered & Closed</option>
+                                          <option value="cancelled">❌ Cancel / Reject Order</option>
+                                        </select>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })()}
+
+            {activeTab === 'Reviews' && (
+              <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                {/* Reviews Summary Stats */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                    <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-purple-500/5 to-transparent rounded-bl-[100px]" />
+                    <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Average Store Rating</p>
+                    <p className="text-2xl font-black text-slate-900 tracking-tight">{averageSellerRating} / 5.0</p>
+                    <div className="mt-4 flex items-center gap-2">
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map(i => (
+                          <span key={i} className={`text-xs ${i <= Math.round(Number(averageSellerRating)) ? 'text-amber-400' : 'text-slate-200'}`}>★</span>
+                        ))}
                       </div>
+                      <span className="text-[10px] text-slate-400 font-medium">All products</span>
                     </div>
                   </div>
-                ))}
+
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                    <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-indigo-500/5 to-transparent rounded-bl-[100px]" />
+                    <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Total Reviews</p>
+                    <p className="text-2xl font-black text-indigo-600 tracking-tight">{sellerReviews.length}</p>
+                    <div className="mt-4 flex items-center gap-2">
+                      <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">All time</span>
+                      <span className="text-[10px] text-slate-400 font-medium">customer ratings</span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                    <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-emerald-500/5 to-transparent rounded-bl-[100px]" />
+                    <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">5-Star Feedback</p>
+                    <p className="text-2xl font-black text-emerald-600 tracking-tight">
+                      {sellerReviews.filter(r => r.rating === 5).length}
+                    </p>
+                    <div className="mt-4 flex items-center gap-2">
+                      <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        {sellerReviews.length > 0 ? ((sellerReviews.filter(r => r.rating === 5).length / sellerReviews.length) * 100).toFixed(0) : 0}% Perfect
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
+                    <div className="absolute right-0 top-0 w-24 h-24 bg-gradient-to-bl from-rose-500/5 to-transparent rounded-bl-[100px]" />
+                    <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Negative Feedback</p>
+                    <p className="text-2xl font-black text-rose-600 tracking-tight">
+                      {sellerReviews.filter(r => r.rating <= 2).length}
+                    </p>
+                    <div className="mt-4 flex items-center gap-2">
+                      <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">1 & 2 star ratings</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Reviews Content Area */}
+                <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden p-6 md:p-8">
+                  {/* Search & Filter Bar */}
+                  <div className="pb-6 border-b border-slate-100 mb-6 space-y-4">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <h3 className="text-xl font-bold text-slate-900">Customer Feedback</h3>
+                        <p className="text-sm text-slate-400 mt-0.5">View and analyze ratings left on your listed items</p>
+                      </div>
+                      <button 
+                        onClick={loadSellerReviews}
+                        disabled={reviewsLoading}
+                        className="px-4 py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl font-bold text-xs transition-all flex items-center gap-2 active:scale-95 disabled:opacity-50"
+                      >
+                        {reviewsLoading ? (
+                          <span className="w-3.5 h-3.5 border-2 border-slate-500 border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          '🔄 Sync Reviews'
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Search & Filter Controls */}
+                    <div className="flex flex-wrap gap-3">
+                      {/* Search */}
+                      <div className="flex-1 min-w-[200px] flex items-center bg-slate-100 px-4 py-2.5 rounded-xl border border-transparent focus-within:border-indigo-300 focus-within:bg-white transition-all group">
+                        <svg className="w-4 h-4 text-slate-400 group-focus-within:text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input 
+                          type="text" 
+                          placeholder="Search reviews..." 
+                          value={reviewSearchQuery}
+                          onChange={(e) => setReviewSearchQuery(e.target.value)}
+                          className="bg-transparent border-none focus:ring-0 text-sm ml-2 flex-1 placeholder:text-slate-400 text-slate-700 outline-none" 
+                        />
+                        {reviewSearchQuery && (
+                          <button
+                            onClick={() => setReviewSearchQuery('')}
+                            className="text-slate-400 hover:text-slate-600"
+                          >
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Rating Filter */}
+                      <select 
+                        value={reviewRatingFilter}
+                        onChange={(e) => setReviewRatingFilter(e.target.value)}
+                        className="px-3 py-2.5 bg-slate-100 border border-transparent rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-300 cursor-pointer transition-all"
+                      >
+                        <option value="all">All Ratings</option>
+                        <option value="5">5 Stars</option>
+                        <option value="4">4 Stars</option>
+                        <option value="3">3 Stars</option>
+                        <option value="2">2 Stars</option>
+                        <option value="1">1 Star</option>
+                      </select>
+
+                      {/* Sort By */}
+                      <select 
+                        value={reviewSortBy}
+                        onChange={(e) => setReviewSortBy(e.target.value)}
+                        className="px-3 py-2.5 bg-slate-100 border border-transparent rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-300 cursor-pointer transition-all"
+                      >
+                        <option value="newest">Newest</option>
+                        <option value="oldest">Oldest</option>
+                        <option value="highest">Highest Rated</option>
+                        <option value="lowest">Lowest Rated</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const filteredReviews = sellerReviews
+                      .filter(review => {
+                        // Search filter
+                        if (reviewSearchQuery.trim() !== '') {
+                          const query = reviewSearchQuery.toLowerCase()
+                          const matchesComment = review.comment?.toLowerCase().includes(query)
+                          const matchesProduct = review.product_name?.toLowerCase().includes(query)
+                          const matchesCustomer = review.customer_name?.toLowerCase().includes(query)
+                          if (!matchesComment && !matchesProduct && !matchesCustomer) return false
+                        }
+
+                        // Rating filter
+                        if (reviewRatingFilter !== 'all') {
+                          if (review.rating !== parseInt(reviewRatingFilter)) return false
+                        }
+
+                        return true
+                      })
+                      .sort((a, b) => {
+                        if (reviewSortBy === 'newest') {
+                          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+                        } else if (reviewSortBy === 'oldest') {
+                          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+                        } else if (reviewSortBy === 'highest') {
+                          return b.rating - a.rating
+                        } else if (reviewSortBy === 'lowest') {
+                          return a.rating - b.rating
+                        }
+                        return 0
+                      })
+
+                    return (
+                      <>
+                        {/* Result Count */}
+                        {reviewSearchQuery || reviewRatingFilter !== 'all' ? (
+                          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-xl">
+                            <p className="text-xs font-semibold text-blue-700">
+                              Found {filteredReviews.length} review{filteredReviews.length !== 1 ? 's' : ''} 
+                              {(reviewSearchQuery || reviewRatingFilter !== 'all') && (
+                                <button 
+                                  onClick={() => {
+                                    setReviewSearchQuery('')
+                                    setReviewRatingFilter('all')
+                                  }}
+                                  className="ml-2 underline hover:no-underline"
+                                >
+                                  Clear filters
+                                </button>
+                              )}
+                            </p>
+                          </div>
+                        ) : null}
+
+                        {reviewsLoading ? (
+                          <div className="py-20 flex flex-col justify-center items-center">
+                            <div className="w-12 h-12 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin mb-4" />
+                            <p className="text-sm text-slate-400 font-bold uppercase tracking-wider animate-pulse">Syncing feedback database...</p>
+                          </div>
+                        ) : sellerReviews.length === 0 ? (
+                          <div className="py-16 text-center border-2 border-dashed border-slate-100 rounded-[2rem] p-10 bg-slate-50/50">
+                            <span className="text-4xl block mb-4">💬</span>
+                            <h4 className="font-bold text-slate-800 text-lg">No Product Reviews Yet</h4>
+                            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                              Your products haven't received any customer feedback yet. Once delivered orders are reviewed by your buyers, they will populate here!
+                            </p>
+                          </div>
+                        ) : filteredReviews.length === 0 ? (
+                          <div className="py-16 text-center border-2 border-dashed border-slate-100 rounded-[2rem] p-10 bg-slate-50/50">
+                            <span className="text-4xl block mb-4">🔍</span>
+                            <h4 className="font-bold text-slate-800 text-lg">No Reviews Match Your Filters</h4>
+                            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                              Try adjusting your search terms or filters to find reviews.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-6">
+                            {filteredReviews.map((review) => (
+                        <div key={review.id} className="border border-slate-100 p-6 rounded-2xl bg-slate-50/20 hover:border-slate-300 transition-all flex flex-col md:flex-row gap-6 justify-between items-start">
+                          <div className="space-y-3 flex-1">
+                            {/* Product Label */}
+                            <span className="inline-block text-[10px] font-black text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full uppercase tracking-wider">
+                              📦 {review.product_name}
+                            </span>
+                            
+                            {/* Comment */}
+                            <p className="text-sm text-slate-700 font-medium pl-1 leading-relaxed">
+                              "{review.comment}"
+                            </p>
+                            
+                            {/* Customer Profile */}
+                            <div className="flex items-center gap-2 pt-1">
+                              <div className="w-6 h-6 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">
+                                {review.profiles?.full_name?.charAt(0).toUpperCase() || 'CU'}
+                              </div>
+                              <span className="text-xs font-bold text-slate-500">
+                                {review.profiles?.full_name || 'Verified Customer'}
+                              </span>
+                              <span className="text-[10px] text-slate-300">•</span>
+                              <span className="text-[10px] font-bold text-slate-400">
+                                {new Date(review.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Star Rating Info */}
+                          <div className="flex items-center gap-0.5 bg-white border border-slate-100 px-3 py-1.5 rounded-xl shadow-sm flex-shrink-0">
+                            {[1, 2, 3, 4, 5].map(i => (
+                              <span key={i} className={`text-sm ${i <= review.rating ? 'text-amber-400' : 'text-slate-200'}`}>★</span>
+                            ))}
+                          </div>
+                        </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )
+                  })()} 
+                </div>
               </div>
             )}
           </div>
-        )}
-      </div>
-    </main>
+        </main>
       </div>
 
       {/* Add Product Modal */}

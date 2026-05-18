@@ -50,6 +50,12 @@ export async function registerSeller(data: RegistrationData) {
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: data.email,
       password: data.password,
+      options: {
+        data: {
+          full_name: data.fullName,
+          role: 'seller',
+        }
+      }
     })
 
     if (authError || !authData.user) {
@@ -125,25 +131,53 @@ export async function loginSeller(data: LoginData) {
       })
 
     if (authError || !authData.user) {
+      console.error('Login auth error:', authError)
       return {
         success: false,
-        error: 'Invalid email or password',
+        error: authError?.message || 'Invalid email or password',
       }
     }
 
-    const userId = authData.user.id
+    const user = authData.user
+    const userId = user.id
 
     // Step 2: Verify user is a seller
+    // Fast path: Check user metadata first to avoid RLS/database query completely
+    const metadataRole = user.user_metadata?.role || user.app_metadata?.role
+    if (metadataRole) {
+      if (metadataRole !== 'seller') {
+        await supabase.auth.signOut()
+        return {
+          success: false,
+          error: 'This account is not authorized as a seller (detected role: ' + metadataRole + ')',
+        }
+      }
+      return {
+        success: true,
+        message: 'Login successful',
+        userId,
+      }
+    }
+
+    // Fallback: Query profiles table if not found in metadata (e.g. for existing users)
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('role')
       .eq('id', userId)
       .single()
 
-    if (profileError || !profile) {
+    if (profileError) {
+      console.error('Login profile RLS/fetch error:', profileError)
       return {
         success: false,
-        error: 'User profile not found',
+        error: `Profile fetch failed: ${profileError.message}. This might be due to RLS policies.`,
+      }
+    }
+
+    if (!profile) {
+      return {
+        success: false,
+        error: 'User profile not found in database',
       }
     }
 
@@ -152,7 +186,7 @@ export async function loginSeller(data: LoginData) {
       await supabase.auth.signOut()
       return {
         success: false,
-        error: 'This account is not authorized as a seller',
+        error: `This account is registered as a ${profile.role}, not a seller`,
       }
     }
 
@@ -165,7 +199,7 @@ export async function loginSeller(data: LoginData) {
     console.error('Login error:', error)
     return {
       success: false,
-      error: 'An unexpected error occurred during login',
+      error: error instanceof Error ? error.message : 'An unexpected error occurred during login',
     }
   }
 }
@@ -213,28 +247,47 @@ export async function loginCustomer(data: LoginData) {
     })
 
     if (authError || !authData.user) {
-      return { success: false, error: 'Invalid email or password' }
+      console.error('Customer login auth error:', authError)
+      return { success: false, error: authError?.message || 'Invalid email or password' }
     }
 
+    const user = authData.user
+
+    // Fast path: Check user metadata first to avoid RLS/database query completely
+    const metadataRole = user.user_metadata?.role || user.app_metadata?.role
+    if (metadataRole) {
+      if (metadataRole !== 'customer') {
+        await supabase.auth.signOut()
+        return { success: false, error: 'This account is not authorized as a customer (detected role: ' + metadataRole + ')' }
+      }
+      return { success: true, userId: user.id }
+    }
+
+    // Fallback: Query profiles table
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('role')
-      .eq('id', authData.user.id)
+      .eq('id', user.id)
       .single()
 
-    if (profileError || !profile) {
-      return { success: false, error: 'Profile not found' }
+    if (profileError) {
+      console.error('Customer login profile RLS/fetch error:', profileError)
+      return { success: false, error: `Profile fetch failed: ${profileError.message}. This might be due to RLS policies.` }
+    }
+
+    if (!profile) {
+      return { success: false, error: 'Profile not found in database' }
     }
 
     if (profile.role !== 'customer') {
       await supabase.auth.signOut()
-      return { success: false, error: 'This account is not a customer account' }
+      return { success: false, error: `This account is registered as a ${profile.role}, not a customer` }
     }
 
-    return { success: true, userId: authData.user.id }
+    return { success: true, userId: user.id }
   } catch (error) {
     console.error('Customer login error:', error)
-    return { success: false, error: 'An unexpected error occurred' }
+    return { success: false, error: error instanceof Error ? error.message : 'An unexpected error occurred' }
   }
 }
 
@@ -261,9 +314,10 @@ export async function getCurrentSeller() {
       .single()
 
     if (profileError) {
+      console.error('getCurrentSeller profile fetch error:', profileError)
       return {
         success: false,
-        error: 'Failed to fetch profile',
+        error: `Failed to fetch profile: ${profileError.message}. This might be due to RLS policies.`,
       }
     }
 
@@ -303,9 +357,10 @@ export async function getCurrentSeller() {
         }
       }
 
+      console.error('getCurrentSeller seller profile fetch error:', sellerError)
       return {
         success: false,
-        error: 'Failed to fetch seller profile',
+        error: `Failed to fetch seller profile: ${sellerError.message}`,
       }
     }
 
@@ -318,7 +373,7 @@ export async function getCurrentSeller() {
     console.error('Error fetching seller:', error)
     return {
       success: false,
-      error: 'An unexpected error occurred',
+      error: error instanceof Error ? error.message : 'An unexpected error occurred',
     }
   }
 }
@@ -337,13 +392,22 @@ export async function getCurrentCustomer() {
       .eq('id', user.id)
       .single()
 
-    if (profileError || profile.role !== 'customer') {
+    if (profileError) {
+      console.error('getCurrentCustomer profile fetch error:', profileError)
+      return { success: false, error: `Customer profile fetch failed: ${profileError.message}. This might be due to RLS policies.` }
+    }
+
+    if (!profile) {
       return { success: false, error: 'Customer profile not found' }
+    }
+
+    if (profile.role !== 'customer') {
+      return { success: false, error: 'This account is not a customer account' }
     }
 
     return { success: true, profile }
   } catch (error) {
-    return { success: false, error: 'An unexpected error occurred' }
+    return { success: false, error: error instanceof Error ? error.message : 'An unexpected error occurred' }
   }
 }
 

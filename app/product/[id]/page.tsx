@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase/client'
 import { getProductImages } from '@/lib/supabase/products'
 import { addToCart, addToWishlist, removeFromWishlist, checkInWishlist } from '@/lib/supabase/cart'
 import { getCurrentCustomer } from '@/lib/supabase/auth'
+import { getProductReviews, Review } from '@/lib/supabase/reviews'
 
 export default function ProductDetailPage() {
   const params = useParams()
@@ -24,6 +25,10 @@ export default function ProductDetailPage() {
   const [customer, setCustomer] = useState<any>(null)
   const [inWishlist, setInWishlist] = useState(false)
   const [cartLoading, setCartLoading] = useState(false)
+  const [allImages, setAllImages] = useState<any[]>([])
+
+  // Reviews State
+  const [reviews, setReviews] = useState<Review[]>([])
 
   useEffect(() => {
     async function fetchProduct() {
@@ -52,8 +57,42 @@ export default function ProductDetailPage() {
 
         // Fetch product images
         const result = await getProductImages(productId)
-        if (result.success && result.images) {
-          setImages(result.images)
+        
+        if (result.success) {
+          const fetchedImages = result.images || []
+          
+          // Build combined array with all images
+          const allProductImages = [...fetchedImages]
+          
+          // Add primary image if not already in the list
+          if (productData?.image_url && !fetchedImages.some(img => img.image_url === productData.image_url)) {
+            allProductImages.push({
+              image_url: productData.image_url,
+              is_primary: true,
+              product_id: productId,
+              id: 'primary'
+            })
+          }
+          
+          // Use fetched images, or fall back to primary image only
+          const finalImages = allProductImages.length > 0 ? allProductImages : (
+            productData?.image_url 
+              ? [{ image_url: productData.image_url, is_primary: true, product_id: productId, id: 'primary' }]
+              : []
+          )
+          
+          setImages(fetchedImages)
+          setAllImages(finalImages)
+          setSelectedImage(0)
+        } else if (productData?.image_url) {
+          // Fallback: If fetch failed but product has primary image
+          const primaryOnly = [{
+            image_url: productData.image_url,
+            is_primary: true,
+            product_id: productId,
+            id: 'primary'
+          }]
+          setAllImages(primaryOnly)
           setSelectedImage(0)
         }
       } catch (err) {
@@ -87,6 +126,24 @@ export default function ProductDetailPage() {
       checkCustomer()
     }
   }, [productId])
+
+  // Fetch reviews
+  useEffect(() => {
+    async function fetchReviews() {
+      const reviewsResult = await getProductReviews(productId)
+      if (reviewsResult.success) {
+        setReviews(reviewsResult.reviews)
+      }
+    }
+
+    if (productId) {
+      fetchReviews()
+    }
+  }, [productId])
+
+  const averageRating = reviews.length > 0 
+    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+    : '0.0'
 
   if (loading) {
     return (
@@ -186,20 +243,21 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-            {/* Left - Product Images */}
+            {/* Left - Product Images Gallery */}
             <div className="flex gap-6">
-              {/* Thumbnails - Left Side */}
-              {images.length > 0 && (
-                <div className="flex flex-col gap-3 h-fit">
-                  {images.map((img, idx) => (
+              {/* Thumbnail Gallery - Left Side (Vertical) */}
+              {allImages.length > 1 && (
+                <div className="flex flex-col gap-3">
+                  {allImages.map((img, idx) => (
                     <button
                       key={idx}
                       onClick={() => setSelectedImage(idx)}
-                      className={`w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all ${
+                      className={`h-24 w-24 rounded-lg overflow-hidden flex-shrink-0 border-3 transition-all ${
                         selectedImage === idx
-                          ? 'border-blue-600 scale-105'
-                          : 'border-slate-200 hover:border-slate-300 hover:scale-105'
+                          ? 'border-blue-600 scale-105 shadow-lg'
+                          : 'border-slate-200 hover:border-slate-400 hover:scale-105'
                       }`}
+                      title={`Image ${idx + 1}`}
                     >
                       <img
                         src={img.image_url}
@@ -208,33 +266,51 @@ export default function ProductDetailPage() {
                       />
                     </button>
                   ))}
-                  {product.image_url && !images.find(img => img.image_url === product.image_url) && (
-                    <button
-                      onClick={() => setSelectedImage(images.length)}
-                      className={`w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all ${
-                        selectedImage === images.length
-                          ? 'border-blue-600 scale-105'
-                          : 'border-slate-200 hover:border-slate-300 hover:scale-105'
-                      }`}
-                    >
-                      <img
-                        src={product.image_url}
-                        alt="Product"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  )}
                 </div>
               )}
 
               {/* Main Image - Right Side */}
               <div className="flex-1">
-                <div className="aspect-square bg-slate-100 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-blue-50">
+                <div className="relative aspect-square bg-slate-100 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-blue-50 group">
                   <img
-                    src={images[selectedImage]?.image_url || product.image_url || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=600'}
-                    alt={product.name}
+                    src={allImages[selectedImage]?.image_url || product?.image_url || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=600'}
+                    alt={product?.name}
                     className="w-full h-full object-cover"
                   />
+                  
+                  {/* Navigation Arrows */}
+                  {allImages.length > 1 && (
+                    <>
+                      <button
+                        onClick={() => setSelectedImage(selectedImage === 0 ? allImages.length - 1 : selectedImage - 1)}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/80 backdrop-blur-md hover:bg-white text-slate-900 p-2.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => setSelectedImage(selectedImage === allImages.length - 1 ? 0 : selectedImage + 1)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/80 backdrop-blur-md hover:bg-white text-slate-900 p-2.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                      
+                      {/* Image Counter */}
+                      <div className="absolute bottom-4 right-4 bg-black/70 text-white text-xs font-bold px-3 py-1.5 rounded-full">
+                        {selectedImage + 1} / {allImages.length}
+                      </div>
+                    </>
+                  )}
+
+                  {/* Primary Badge */}
+                  {allImages[selectedImage]?.is_primary && (
+                    <div className="absolute top-4 left-4 bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-full">
+                      Primary
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -244,11 +320,15 @@ export default function ProductDetailPage() {
               {/* Title and Rating */}
               <div>
                 <h1 className="text-4xl font-black text-slate-900 mb-2">{product.name}</h1>
-                <div className="flex items-center gap-2">
-                  {[1, 2, 3, 4, 5].map(i => (
-                    <span key={i} className="text-amber-400 text-lg">★</span>
-                  ))}
-                  <span className="text-sm text-slate-500 font-bold">(128 reviews)</span>
+                <div className="flex items-center gap-2 mt-2">
+                  <div className="flex items-center gap-0.5">
+                    {[1, 2, 3, 4, 5].map(i => (
+                      <span key={i} className={`text-lg ${i <= Math.round(Number(averageRating)) ? 'text-amber-400' : 'text-slate-200'}`}>★</span>
+                    ))}
+                  </div>
+                  <span className="text-sm font-bold text-slate-700">{averageRating}</span>
+                  <span className="text-sm text-slate-400">•</span>
+                  <span className="text-sm text-slate-500 font-medium">({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
                 </div>
               </div>
 
@@ -398,6 +478,113 @@ export default function ProductDetailPage() {
               {/* Stock Info */}
               <div className="text-sm text-slate-600">
                 <span className="font-bold">{product.stock}</span> items available
+              </div>
+            </div>
+          </div>
+
+          {/* Reviews Section */}
+          <div className="mt-20 pt-12 border-t border-slate-200">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10">
+              <div>
+                <h2 className="text-3xl font-black text-slate-900 tracking-tight">Customer Reviews</h2>
+                <p className="text-sm text-slate-500 mt-1">Verified ratings and comments from customers</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 items-start">
+              {/* Ratings Summary Card */}
+              <div className="bg-slate-50/50 border border-slate-100 rounded-3xl p-6 md:p-8 space-y-6">
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Overall Rating</p>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-5xl font-black text-slate-900 tracking-tight">{averageRating}</span>
+                    <span className="text-xl text-slate-400 font-semibold">/ 5.0</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-2 mt-2">
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map(i => (
+                        <span key={i} className={`text-base ${i <= Math.round(Number(averageRating)) ? 'text-amber-400' : 'text-slate-200'}`}>★</span>
+                      ))}
+                    </div>
+                    <span className="text-xs font-bold text-slate-500">Based on {reviews.length} {reviews.length === 1 ? 'rating' : 'ratings'}</span>
+                  </div>
+                </div>
+
+                {/* Star Bar breakdown */}
+                <div className="space-y-3 pt-4 border-t border-slate-100">
+                  {[5, 4, 3, 2, 1].map(stars => {
+                    const count = reviews.filter(r => r.rating === stars).length
+                    const percentage = reviews.length > 0 ? (count / reviews.length) * 100 : 0
+                    return (
+                      <div key={stars} className="flex items-center gap-3 text-xs">
+                        <span className="w-8 font-bold text-slate-600">{stars} ★</span>
+                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-amber-400 rounded-full transition-all duration-500" 
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                        <span className="w-8 text-right font-semibold text-slate-400">{count}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Reviews List */}
+              <div className="lg:col-span-2 space-y-6">
+                {reviews.length === 0 ? (
+                  <div className="text-center py-16 border-2 border-dashed border-slate-100 rounded-3xl p-8 bg-slate-50/50">
+                    <span className="text-4xl block mb-4">💬</span>
+                    <h4 className="font-bold text-slate-800 text-base">No Reviews Yet</h4>
+                    <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
+                      There are no reviews for this product yet. Verified buyers can submit feedback directly from their Order History screen.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {reviews.map((review) => (
+                      <div key={review.id} className="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm space-y-3">
+                        <div className="flex items-center justify-between gap-4">
+                          {/* Reviewer Details */}
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center text-xs font-bold text-slate-700 overflow-hidden flex-shrink-0">
+                              {review.profiles?.avatar_url ? (
+                                <img src={review.profiles.avatar_url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                review.profiles?.full_name?.split(' ').map((n: string) => n[0]).join('').toUpperCase() || 'CU'
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-sm font-bold text-slate-800">{review.profiles?.full_name || 'Verified Customer'}</p>
+                              <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide flex items-center gap-1 mt-0.5">
+                                🛡️ Verified Purchaser
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Date and Rating */}
+                          <div className="text-right">
+                            <div className="flex items-center justify-end gap-0.5">
+                              {[1, 2, 3, 4, 5].map(i => (
+                                <span key={i} className={`text-xs ${i <= review.rating ? 'text-amber-400' : 'text-slate-200'}`}>★</span>
+                              ))}
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-semibold block mt-1">
+                              {new Date(review.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Comment text */}
+                        <p className="text-sm text-slate-600 leading-relaxed font-medium pl-1">
+                          {review.comment}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

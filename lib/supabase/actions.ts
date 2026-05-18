@@ -26,6 +26,12 @@ export async function registerSellerAction(data: RegistrationData) {
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: data.email,
       password: data.password,
+      options: {
+        data: {
+          full_name: data.fullName,
+          role: 'seller',
+        }
+      }
     })
 
     if (authError || !authData.user) {
@@ -89,3 +95,54 @@ export async function registerSellerAction(data: RegistrationData) {
     }
   }
 }
+
+/**
+ * Server-side order status update action
+ * Runs securely on Next.js server context using auth cookies
+ */
+export async function updateOrderStatusServer(orderId: string, status: string) {
+  try {
+    const supabase = await createClient()
+    
+    // Fetch authenticated user to verify session context
+    const { data: { user }, error: userErr } = await supabase.auth.getUser()
+    
+    if (userErr || !user) {
+      console.error('Session error inside server action:', userErr)
+      return { success: false, error: 'Unauthorized: Please log in as a seller' }
+    }
+
+    console.log('Server Action - Updating status to:', status, 'for order:', orderId, 'by seller:', user.id)
+
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      'update_order_status_by_seller',
+      {
+        p_order_id: orderId,
+        p_status: status,
+        p_seller_id: user.id
+      }
+    )
+
+    if (rpcError) {
+      console.error('RPC Error updating status:', rpcError)
+      // Check if function doesn't exist (P0001 / 42883)
+      if (rpcError.code === '42883') {
+        return {
+          success: false,
+          error: 'Please execute the SQL migration in your Supabase SQL Editor. We created a migration script named UPDATE_ORDER_STATUS_FUNCTION.sql in your workspace root.'
+        }
+      }
+      return { success: false, error: rpcError.message || 'Database error occurred' }
+    }
+
+    if (!rpcData || !rpcData.success) {
+      return { success: false, error: rpcData?.error || 'Unauthorized or order not found' }
+    }
+
+    return { success: true, order: rpcData.order }
+  } catch (error: any) {
+    console.error('Server action exception updating order status:', error)
+    return { success: false, error: error?.message || 'Unknown error occurred' }
+  }
+}
+

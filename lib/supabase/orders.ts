@@ -142,6 +142,7 @@ export async function getSellerOrders(sellerId: string) {
         subtotal,
         product_price,
         product_name,
+        product_id,
         order_id,
         orders (
           id,
@@ -175,6 +176,26 @@ export async function getSellerOrders(sellerId: string) {
       return acc
     }, {})
 
+    // Fetch product images
+    const productIdsList = Array.from(new Set(orderItems.map((item: any) => item.product_id).filter(Boolean))) as string[]
+    
+    const { data: productImages, error: imagesError } = await supabase
+      .from('product_images')
+      .select('product_id, image_url')
+      .in('product_id', productIdsList)
+
+    if (imagesError) {
+      console.warn('Images error (continuing without images):', imagesError)
+    }
+
+    const imageMap = (productImages || []).reduce((acc: any, img: any) => {
+      if (!acc[img.product_id]) {
+        acc[img.product_id] = []
+      }
+      acc[img.product_id].push(img.image_url)
+      return acc
+    }, {})
+
     // Group by order
     const ordersMap: { [key: string]: any } = {}
     orderItems?.forEach((item: any) => {
@@ -195,10 +216,12 @@ export async function getSellerOrders(sellerId: string) {
 
       ordersMap[order.id].items.push({
         id: item.id,
+        product_id: item.product_id,
         product_name: item.product_name,
         product_price: item.product_price,
         quantity: item.quantity,
-        subtotal: item.subtotal
+        subtotal: item.subtotal,
+        images: imageMap[item.product_id] || []
       })
     })
 
@@ -217,15 +240,27 @@ export async function updateOrderStatus(orderId: string, status: string) {
   try {
     const { data, error } = await supabase
       .from('orders')
-      .update({ status, updated_at: new Date() })
+      .update({ status, updated_at: new Date().toISOString() })
       .eq('id', orderId)
       .select()
       .single()
 
-    if (error) throw error
+    if (error) {
+      console.error('Supabase error updating order status - Code:', error.code)
+      console.error('Supabase error updating order status - Message:', error.message)
+      console.error('Supabase error updating order status - Details:', error.details)
+      console.error('Supabase error updating order status - Hint:', error.hint)
+      throw new Error(error.message || error.code || JSON.stringify(error) || 'Failed to update order status')
+    }
+
+    if (!data) {
+      throw new Error('No data returned from update operation')
+    }
+
     return { success: true, order: data }
   } catch (error: any) {
-    console.error('Error updating order status:', error)
-    return { success: false, message: error.message }
+    const errorMessage = error?.message || error?.error_description || JSON.stringify(error) || 'Unknown error'
+    console.error('Error updating order status:', errorMessage)
+    return { success: false, message: errorMessage }
   }
 }

@@ -12,33 +12,52 @@ interface ProductFormProps {
 export default function ProductForm({ sellerId, onSuccess, onCancel }: ProductFormProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const categorySubcategories: Record<string, string[]> = {
+    Clothing: ['tshirt', 'shirt', 'dress', 'top', 'jeans', 'skirt', 'jacket', 'other'],
+    Footwear: ['sneakers', 'formal', 'boots', 'sandals', 'slippers', 'other'],
+    Bag: ['backpack', 'handbag', 'travel', 'wallet', 'other'],
+    Watch: ['analog', 'digital', 'smartwatch', 'chronograph', 'other'],
+    Glass: ['sunglasses', 'reading', 'frames', 'other'],
+    Perfume: ['eau_de_parfum', 'eau_de_toilette', 'cologne', 'body_spray', 'other'],
+    Jewels: ['necklace', 'earrings', 'ring', 'bracelet', 'other'],
+  }
+
   const [formData, setFormData] = useState<ProductData>({
     name: '',
     description: '',
     price: 0,
-    category: 'Electronics',
+    category: 'Clothing',
+    subcategory: 'tshirt',
     stock: 0,
   })
   const [selectedImages, setSelectedImages] = useState<File[]>([])
   const [imagePreviews, setImagePreviews] = useState<string[]>([])
 
   const categories = [
-    'Electronics',
     'Clothing',
-    'Home & Garden',
-    'Beauty',
-    'Sports',
-    'Toys',
-    'Automotive',
-    'Other',
+    'Footwear',
+    'Bag',
+    'Watch',
+    'Glass',
+    'Perfume',
+    'Jewels',
   ]
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
-    setFormData((prev) => ({
-      ...prev,
-      [name]: name === 'price' || name === 'stock' ? Number(value) : value,
-    }))
+    if (name === 'category') {
+      const subs = categorySubcategories[value] || []
+      setFormData((prev) => ({
+        ...prev,
+        category: value,
+        subcategory: subs[0] || '',
+      }))
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: name === 'price' || name === 'stock' ? Number(value) : value,
+      }))
+    }
   }
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -142,6 +161,25 @@ export default function ProductForm({ sellerId, onSuccess, onCancel }: ProductFo
             {categories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Subcategory */}
+        <div>
+          <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">
+            Subcategory
+          </label>
+          <select
+            name="subcategory"
+            value={formData.subcategory || ''}
+            onChange={handleChange}
+            className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none transition-all font-medium text-slate-700 appearance-none"
+          >
+            {(categorySubcategories[formData.category] || []).map((sub) => (
+              <option key={sub} value={sub}>
+                {sub.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
               </option>
             ))}
           </select>

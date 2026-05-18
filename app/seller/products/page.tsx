@@ -27,6 +27,9 @@ export default function SellerProductsPage() {
   const [editingProduct, setEditingProduct] = useState<any>(null)
   const [activeTab, setActiveTab] = useState('Products')
   const [searchTerm, setSearchTerm] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('all')
+  const [stockFilter, setStockFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('newest')
 
   const loadData = useCallback(async () => {
     let isMounted = true
@@ -107,10 +110,47 @@ export default function SellerProductsPage() {
     }
   }
 
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.category.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const filteredProducts = products
+    .filter(p => {
+      const matchesSearch = 
+        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.category.toLowerCase().includes(searchTerm.toLowerCase())
+      
+      const matchesCategory = categoryFilter === 'all' || p.category === categoryFilter
+      
+      const matchesStock = 
+        stockFilter === 'all' ||
+        (stockFilter === 'in-stock' && p.stock > 0) ||
+        (stockFilter === 'low-stock' && p.stock > 0 && p.stock <= 10) ||
+        (stockFilter === 'out-of-stock' && p.stock === 0)
+      
+      return matchesSearch && matchesCategory && matchesStock
+    })
+    .sort((a, b) => {
+      switch(sortBy) {
+        case 'newest':
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        case 'oldest':
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        case 'price-high':
+          return b.price - a.price
+        case 'price-low':
+          return a.price - b.price
+        case 'stock-high':
+          return b.stock - a.stock
+        case 'stock-low':
+          return a.stock - b.stock
+        case 'name-asc':
+          return a.name.localeCompare(b.name)
+        case 'name-desc':
+          return b.name.localeCompare(a.name)
+        default:
+          return 0
+      }
+    })
+
+  const categories = ['all', ...new Set(products.map(p => p.category))]
 
   if (loading) {
     return (
@@ -130,10 +170,10 @@ export default function SellerProductsPage() {
   const { profile, sellerProfile } = seller
 
   const navigationItems = [
-    { id: 'Dashboard', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>, label: 'Dashboard', href: '/seller/dashboard' },
+    { id: 'Dashboard', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>, label: 'Dashboard', href: '/seller/dashboard?tab=dashboard' },
     { id: 'Stores', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>, label: 'Store Management', href: '#' },
     { id: 'Products', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>, label: 'Products', href: '/seller/products' },
-    { id: 'Orders', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>, label: 'Orders', href: '#' },
+    { id: 'Orders', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>, label: 'Orders', href: '/seller/dashboard?tab=orders' },
     { id: 'Customers', icon: (props: any) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>, label: 'Customers', href: '#' },
   ]
 
@@ -215,22 +255,76 @@ export default function SellerProductsPage() {
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">Products Management</h1>
           </div>
 
-          <div className="flex items-center gap-4">
-            {/* Search */}
-            <div className="hidden md:flex items-center bg-slate-100 px-4 py-2 rounded-full border border-transparent focus-within:border-indigo-300 focus-within:bg-white transition-all w-64 group">
-              <svg className="w-4 h-4 text-slate-400 group-focus-within:text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input 
-                type="text" 
-                placeholder="Search products..." 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-transparent border-none focus:ring-0 text-sm ml-2 w-full placeholder:text-slate-400 text-slate-700 outline-none" 
-              />
-            </div>
+          <div className="flex items-center gap-3 flex-1 max-w-2xl">
+            {/* Search & Filters */}
+            <div className="flex-1 flex items-center gap-2">
+              {/* Search Input */}
+              <div className="hidden md:flex flex-1 items-center bg-slate-100 px-4 py-2.5 rounded-xl border border-transparent focus-within:border-indigo-300 focus-within:bg-white transition-all group">
+                <svg className="w-4 h-4 text-slate-400 group-focus-within:text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input 
+                  type="text" 
+                  placeholder="Search products, category..." 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="bg-transparent border-none focus:ring-0 text-sm ml-2 flex-1 placeholder:text-slate-400 text-slate-700 outline-none" 
+                />
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
+              </div>
 
-            <div className="h-8 w-[1px] bg-slate-200 mx-2"></div>
+              {/* Category Filter */}
+              <select 
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="hidden sm:block px-3 py-2.5 bg-slate-100 border border-transparent rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-300 cursor-pointer transition-all"
+              >
+                <option value="all">All Categories</option>
+                {categories.filter(c => c !== 'all').map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+
+              {/* Stock Filter */}
+              <select 
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value)}
+                className="hidden sm:block px-3 py-2.5 bg-slate-100 border border-transparent rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-300 cursor-pointer transition-all"
+              >
+                <option value="all">All Stock</option>
+                <option value="in-stock">In Stock</option>
+                <option value="low-stock">Low Stock</option>
+                <option value="out-of-stock">Out of Stock</option>
+              </select>
+
+              {/* Sort By */}
+              <select 
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="hidden sm:block px-3 py-2.5 bg-slate-100 border border-transparent rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-300 cursor-pointer transition-all"
+              >
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="name-asc">Name (A-Z)</option>
+                <option value="name-desc">Name (Z-A)</option>
+                <option value="price-high">Price (High)</option>
+                <option value="price-low">Price (Low)</option>
+                <option value="stock-high">Stock (High)</option>
+                <option value="stock-low">Stock (Low)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 ml-auto">
 
             {/* Profile */}
             <div className="flex items-center gap-3">
@@ -284,7 +378,30 @@ export default function SellerProductsPage() {
 
             {/* Products Grid */}
             {filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
+              <>
+                {/* Result Count */}
+                {searchTerm || categoryFilter !== 'all' || stockFilter !== 'all' || sortBy !== 'newest' ? (
+                  <div className="mb-6 p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between">
+                    <p className="text-xs font-semibold text-blue-700">
+                      Found {filteredProducts.length} product{filteredProducts.length !== 1 ? 's' : ''} 
+                    </p>
+                    {(searchTerm || categoryFilter !== 'all' || stockFilter !== 'all') && (
+                      <button 
+                        onClick={() => {
+                          setSearchTerm('')
+                          setCategoryFilter('all')
+                          setStockFilter('all')
+                          setSortBy('newest')
+                        }}
+                        className="text-xs font-semibold text-blue-700 underline hover:no-underline"
+                      >
+                        Clear all filters
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
                 {filteredProducts.map((product) => (
                   <div
                     key={product.id}
@@ -339,6 +456,7 @@ export default function SellerProductsPage() {
                   </div>
                 ))}
               </div>
+              </>
             ) : (
               <div className="bg-white rounded-[3rem] p-20 text-center border border-slate-100 shadow-sm">
                 <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-8 text-slate-200">

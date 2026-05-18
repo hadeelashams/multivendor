@@ -13,11 +13,24 @@ export default function EditProductForm({ product, onSuccess, onCancel }: EditPr
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const categorySubcategories: Record<string, string[]> = {
+    Clothing: ['tshirt', 'shirt', 'dress', 'top', 'jeans', 'skirt', 'jacket', 'other'],
+    Footwear: ['sneakers', 'formal', 'boots', 'sandals', 'slippers', 'other'],
+    Bag: ['backpack', 'handbag', 'travel', 'wallet', 'other'],
+    Watch: ['analog', 'digital', 'smartwatch', 'chronograph', 'other'],
+    Glass: ['sunglasses', 'reading', 'frames', 'other'],
+    Perfume: ['eau_de_parfum', 'eau_de_toilette', 'cologne', 'body_spray', 'other'],
+    Jewels: ['necklace', 'earrings', 'ring', 'bracelet', 'other'],
+  }
+
+  const defaultSubcategory = product.subcategory || (product.category ? (categorySubcategories[product.category]?.[0] || '') : 'tshirt')
+
   const [formData, setFormData] = useState<ProductData>({
     name: product.name || '',
     description: product.description || '',
     price: product.price || 0,
-    category: product.category || 'Electronics',
+    category: product.category || 'Clothing',
+    subcategory: defaultSubcategory,
     stock: product.stock || 0,
   })
   const [productImages, setProductImages] = useState<any[]>([])
@@ -26,14 +39,13 @@ export default function EditProductForm({ product, onSuccess, onCancel }: EditPr
   const [loadingImages, setLoadingImages] = useState(true)
 
   const categories = [
-    'Electronics',
     'Clothing',
-    'Home & Garden',
-    'Beauty',
-    'Sports',
-    'Toys',
-    'Automotive',
-    'Other',
+    'Footwear',
+    'Bag',
+    'Watch',
+    'Glass',
+    'Perfume',
+    'Jewels',
   ]
 
   useEffect(() => {
@@ -55,10 +67,19 @@ export default function EditProductForm({ product, onSuccess, onCancel }: EditPr
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
-    setFormData((prev) => ({
-      ...prev,
-      [name]: name === 'price' || name === 'stock' ? Number(value) : value,
-    }))
+    if (name === 'category') {
+      const subs = categorySubcategories[value] || []
+      setFormData((prev) => ({
+        ...prev,
+        category: value,
+        subcategory: subs[0] || '',
+      }))
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: name === 'price' || name === 'stock' ? Number(value) : value,
+      }))
+    }
   }
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -213,20 +234,37 @@ export default function EditProductForm({ product, onSuccess, onCancel }: EditPr
         </div>
       </div>
 
-      <div>
-        <label className="block text-sm font-bold text-slate-700 mb-2">Category</label>
-        <select
-          name="category"
-          value={formData.category}
-          onChange={handleChange}
-          className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all"
-        >
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-bold text-slate-700 mb-2">Category</label>
+          <select
+            name="category"
+            value={formData.category}
+            onChange={handleChange}
+            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all"
+          >
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-bold text-slate-700 mb-2">Subcategory</label>
+          <select
+            name="subcategory"
+            value={formData.subcategory || ''}
+            onChange={handleChange}
+            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all"
+          >
+            {(categorySubcategories[formData.category] || []).map((sub) => (
+              <option key={sub} value={sub}>
+                {sub.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Current Images */}

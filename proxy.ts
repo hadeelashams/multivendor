@@ -40,10 +40,14 @@ export default async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   // Protected routes that require authentication
-  const protectedRoutes = ['/seller/dashboard']
-  const isProtectedRoute = protectedRoutes.some(route =>
-    request.nextUrl.pathname.startsWith(route)
-  )
+  const pathname = request.nextUrl.pathname
+  const isSellerRoute = pathname.startsWith('/seller')
+  const isPublicAuthRoute = 
+    pathname.startsWith('/seller/login') || 
+    pathname.startsWith('/seller/register') || 
+    pathname.startsWith('/seller/forgot-password')
+  
+  const isProtectedRoute = isSellerRoute && !isPublicAuthRoute
 
   if (isProtectedRoute && !user) {
     // Redirect unauthenticated users to login

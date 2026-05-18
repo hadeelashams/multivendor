@@ -7,6 +7,7 @@ export interface ProductData {
   description: string
   price: number
   category: string
+  subcategory?: string
   stock: number
 }
 
@@ -181,6 +182,7 @@ export async function addProduct(userId: string, data: ProductData) {
         description: data.description,
         price: data.price,
         category: data.category,
+        subcategory: data.subcategory || null,
         stock: data.stock,
         status: 'active',
       })
@@ -250,6 +252,7 @@ export async function updateProduct(productId: string, data: Partial<ProductData
         ...(data.description && { description: data.description }),
         ...(data.price && { price: data.price }),
         ...(data.category && { category: data.category }),
+        ...(data.subcategory !== undefined && { subcategory: data.subcategory }),
         ...(data.stock !== undefined && { stock: data.stock }),
         updated_at: new Date(),
       })
