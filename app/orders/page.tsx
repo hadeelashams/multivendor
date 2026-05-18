@@ -149,9 +149,21 @@ export default function CustomerOrdersPage() {
                       {/* Product Details */}
                       <div className="flex-1">
                         <p className="font-bold text-slate-900">{item.product_name}</p>
-                        <p className="text-xs text-slate-500 mt-1">Quantity: {item.quantity}</p>
+                        <div className="flex items-center gap-3 mt-1">
+                          <p className="text-xs text-slate-500">Qty: {item.quantity}</p>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
+                            item.status === 'delivered' 
+                              ? 'bg-green-50 text-green-600' 
+                              : item.status === 'shipped' 
+                                ? 'bg-blue-50 text-blue-600' 
+                                : 'bg-amber-50 text-amber-600'
+                          }`}>
+                            {item.status}
+                          </span>
+                        </div>
                         
-                        {order.status === 'delivered' && (
+                        {/* Show review button if this item is delivered */}
+                        {item.status === 'delivered' && (
                           <div className="mt-3">
                             {submittedProductIds.includes(item.product_id) ? (
                               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">

@@ -102,6 +102,7 @@ export async function getOrders(userId: string) {
           product_name,
           product_price,
           quantity,
+          status,
           products (
             image_url
           )
@@ -132,36 +133,40 @@ export async function getSellerOrders(sellerId: string) {
     }
     
     const productIds = products.map(p => p.id)
+    console.log(`📊 Seller ${sellerId} has ${productIds.length} products:`, productIds)
     
-    // Fetch order items with these product ids
+    // Fetch ALL order items with these product ids (without nested join)
     const { data: orderItems, error: itemsError } = await supabase
       .from('order_items')
-      .select(`
-        id,
-        quantity,
-        subtotal,
-        product_price,
-        product_name,
-        product_id,
-        order_id,
-        orders (
-          id,
-          order_number,
-          status,
-          created_at,
-          payment_method
-        )
-      `)
+      .select('*')
       .in('product_id', productIds)
+      .order('order_id', { ascending: true })
+
+    console.log(`📦 Fetched ${orderItems?.length || 0} order items for these products`, orderItems?.map(item => ({ product: item.product_name, order_id: item.order_id })))
 
     if (itemsError) throw itemsError
     if (!orderItems || orderItems.length === 0) {
       return { success: true, orders: [] }
     }
 
+    // Get unique order IDs
     const orderIds = Array.from(new Set(orderItems.map((item: any) => item.order_id).filter(Boolean))) as string[]
+    console.log(`🔍 Found ${orderIds.length} unique orders:`, orderIds)
     
-    // Fetch shipping addresses separately to avoid any nested PostgREST cache issues
+    // Fetch orders separately
+    const { data: orders, error: ordersError } = await supabase
+      .from('orders')
+      .select('id, order_number, status, created_at, payment_method')
+      .in('id', orderIds)
+
+    if (ordersError) throw ordersError
+    
+    const ordersMap2 = (orders || []).reduce((acc: any, order: any) => {
+      acc[order.id] = order
+      return acc
+    }, {})
+    
+    // Fetch shipping addresses
     const { data: addresses, error: addressesError } = await supabase
       .from('shipping_addresses')
       .select('order_id, full_name, phone, address_line_1, city, state, postal_code')
@@ -197,13 +202,16 @@ export async function getSellerOrders(sellerId: string) {
     }, {})
 
     // Group by order
-    const ordersMap: { [key: string]: any } = {}
+    const ordersMapByOrderId: { [key: string]: any } = {}
     orderItems?.forEach((item: any) => {
-      const order: any = item.orders
-      if (!order) return
+      const order: any = ordersMap2[item.order_id]
+      if (!order) {
+        console.warn(`⚠️ Order ${item.order_id} not found for item ${item.product_name}`)
+        return
+      }
       
-      if (!ordersMap[order.id]) {
-        ordersMap[order.id] = {
+      if (!ordersMapByOrderId[order.id]) {
+        ordersMapByOrderId[order.id] = {
           id: order.id,
           order_number: order.order_number,
           status: order.status,
@@ -214,7 +222,7 @@ export async function getSellerOrders(sellerId: string) {
         }
       }
 
-      ordersMap[order.id].items.push({
+      ordersMapByOrderId[order.id].items.push({
         id: item.id,
         product_id: item.product_id,
         product_name: item.product_name,
@@ -223,11 +231,15 @@ export async function getSellerOrders(sellerId: string) {
         subtotal: item.subtotal,
         images: imageMap[item.product_id] || []
       })
+      
+      console.log(`✅ Added item "${item.product_name}" (qty: ${item.quantity}) to order ${order.order_number}. Total items in order: ${ordersMapByOrderId[order.id].items.length}`)
     })
 
-    const sortedOrders = Object.values(ordersMap).sort((a: any, b: any) => 
+    const sortedOrders = Object.values(ordersMapByOrderId).sort((a: any, b: any) => 
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     )
+    
+    console.log(`✨ Final: ${sortedOrders.length} orders:`, sortedOrders.map(o => ({ order: o.order_number, itemCount: o.items.length, items: o.items.map((i: any) => i.product_name) })))
 
     return { success: true, orders: sortedOrders }
   } catch (error: any) {
@@ -261,6 +273,81 @@ export async function updateOrderStatus(orderId: string, status: string) {
   } catch (error: any) {
     const errorMessage = error?.message || error?.error_description || JSON.stringify(error) || 'Unknown error'
     console.error('Error updating order status:', errorMessage)
+    return { success: false, message: errorMessage }
+  }
+}
+
+// New function: Update only the items belonging to a specific seller in an order
+// This prevents one seller from changing status of another seller's items
+export async function updateSellerOrderItemsStatus(orderId: string, sellerId: string, newStatus: string) {
+  try {
+    console.log(`🔄 Updating order items status for seller ${sellerId} in order ${orderId}`)
+    
+    // Step 1: Get seller's product IDs
+    const { data: sellerProducts, error: productsError } = await supabase
+      .from('products')
+      .select('id')
+      .eq('seller_id', sellerId)
+
+    if (productsError) throw productsError
+    if (!sellerProducts || sellerProducts.length === 0) {
+      throw new Error('Seller has no products')
+    }
+
+    const sellerProductIds = sellerProducts.map(p => p.id)
+    console.log(`📦 Seller has ${sellerProductIds.length} products`)
+
+    // Step 2: Update only the order_items that belong to this seller's products
+    const { data: updatedItems, error: updateError } = await supabase
+      .from('order_items')
+      .update({ status: newStatus })
+      .eq('order_id', orderId)
+      .in('product_id', sellerProductIds)
+      .select()
+
+    if (updateError) throw updateError
+    
+    console.log(`✅ Updated ${updatedItems?.length || 0} items to status: ${newStatus}`)
+
+    // Step 3: Calculate the aggregated order status based on all items
+    // Get all items in this order to determine overall order status
+    const { data: allOrderItems, error: fetchError } = await supabase
+      .from('order_items')
+      .select('status')
+      .eq('order_id', orderId)
+
+    if (fetchError) throw fetchError
+
+    // Determine the most critical status (higher priority status)
+    let aggregatedStatus = 'pending'
+    if (allOrderItems && allOrderItems.length > 0) {
+      const statuses = allOrderItems.map(item => item.status)
+      
+      // Priority: pending > cancelled > processing > shipped > delivered
+      if (statuses.includes('cancelled')) aggregatedStatus = 'cancelled'
+      else if (statuses.includes('pending')) aggregatedStatus = 'pending'
+      else if (statuses.includes('processing')) aggregatedStatus = 'processing'
+      else if (statuses.includes('shipped')) aggregatedStatus = 'shipped'
+      else if (statuses.every(s => s === 'delivered')) aggregatedStatus = 'delivered'
+      else aggregatedStatus = 'processing' // default for mixed statuses
+    }
+
+    console.log(`📊 Aggregated order status: ${aggregatedStatus} (from items: ${allOrderItems?.map(i => i.status).join(', ')})`)
+
+    // Step 4: Update the parent order's status with aggregated status
+    const { data: updatedOrder, error: orderError } = await supabase
+      .from('orders')
+      .update({ status: aggregatedStatus, updated_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .select()
+      .single()
+
+    if (orderError) throw orderError
+
+    return { success: true, order: updatedOrder, updatedItems }
+  } catch (error: any) {
+    const errorMessage = error?.message || error?.error_description || JSON.stringify(error) || 'Unknown error'
+    console.error('Error updating seller order items status:', errorMessage)
     return { success: false, message: errorMessage }
   }
 }

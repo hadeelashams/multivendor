@@ -146,3 +146,105 @@ export async function updateOrderStatusServer(orderId: string, status: string) {
   }
 }
 
+/**
+ * New: Server-side seller order items status update (item-level)
+ * Only updates items belonging to the authenticated seller
+ * Prevents one seller from changing another seller's items' status
+ */
+export async function updateSellerOrderItemsStatusServer(orderId: string, status: string) {
+  try {
+    const supabase = await createClient()
+    
+    // Fetch authenticated user to verify session context
+    const { data: { user }, error: userErr } = await supabase.auth.getUser()
+    
+    if (userErr || !user) {
+      console.error('🔐 Session error inside server action:', userErr)
+      return { success: false, error: 'Unauthorized: Please log in as a seller' }
+    }
+
+    const sellerId = user.id
+    console.log(`🔐 Server Action - Updating items status to: ${status}, for order: ${orderId}, by seller: ${sellerId}`)
+
+    // Step 1: Get seller's product IDs
+    const { data: sellerProducts, error: productsError } = await supabase
+      .from('products')
+      .select('id')
+      .eq('seller_id', sellerId)
+
+    if (productsError) {
+      console.error('🔐 Error fetching seller products:', productsError)
+      return { success: false, error: productsError.message }
+    }
+
+    if (!sellerProducts || sellerProducts.length === 0) {
+      console.error('🔐 Seller has no products')
+      return { success: false, error: 'Seller has no products' }
+    }
+
+    const sellerProductIds = sellerProducts.map(p => p.id)
+    console.log(`🔐 Seller has ${sellerProductIds.length} products`)
+
+    // Step 2: Update only the order_items that belong to this seller's products
+    const { data: updatedItems, error: updateError } = await supabase
+      .from('order_items')
+      .update({ status: status })
+      .eq('order_id', orderId)
+      .in('product_id', sellerProductIds)
+      .select()
+
+    if (updateError) {
+      console.error('🔐 Error updating items:', updateError)
+      return { success: false, error: updateError.message }
+    }
+    
+    console.log(`🔐 Updated ${updatedItems?.length || 0} items to status: ${status}`)
+
+    // Step 3: Get all items in this order to determine overall order status
+    const { data: allOrderItems, error: fetchError } = await supabase
+      .from('order_items')
+      .select('status')
+      .eq('order_id', orderId)
+
+    if (fetchError) {
+      console.error('🔐 Error fetching all order items:', fetchError)
+      return { success: false, error: fetchError.message }
+    }
+
+    // Determine the most critical status (higher priority status)
+    let aggregatedStatus = 'pending'
+    if (allOrderItems && allOrderItems.length > 0) {
+      const statuses = allOrderItems.map((item: any) => item.status)
+      
+      // Priority: pending > cancelled > processing > shipped > delivered
+      if (statuses.includes('cancelled')) aggregatedStatus = 'cancelled'
+      else if (statuses.includes('pending')) aggregatedStatus = 'pending'
+      else if (statuses.includes('processing')) aggregatedStatus = 'processing'
+      else if (statuses.includes('shipped')) aggregatedStatus = 'shipped'
+      else if (statuses.every((s: string) => s === 'delivered')) aggregatedStatus = 'delivered'
+      else aggregatedStatus = 'processing' // default for mixed statuses
+    }
+
+    console.log(`🔐 Aggregated order status: ${aggregatedStatus}`)
+
+    // Step 4: Update the parent order's status with aggregated status
+    const { data: updatedOrder, error: orderError } = await supabase
+      .from('orders')
+      .update({ status: aggregatedStatus, updated_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .select()
+      .single()
+
+    if (orderError) {
+      console.error('🔐 Error updating order:', orderError)
+      return { success: false, error: orderError.message }
+    }
+
+    console.log('🔐 ✅ Successfully updated order items and order status')
+    return { success: true, order: updatedOrder, updatedItems: updatedItems }
+  } catch (error: any) {
+    console.error('🔐 Server action exception updating seller order items status:', error)
+    return { success: false, error: error?.message || 'Unknown error occurred' }
+  }
+}
+

@@ -7,7 +7,7 @@ import { getCurrentSeller, logoutSeller } from '@/lib/supabase/auth'
 import { getSellerProducts } from '@/lib/supabase/products'
 import ProductForm from '@/components/seller/ProductForm'
 import { getSellerOrders } from '@/lib/supabase/orders'
-import { updateOrderStatusServer } from '@/lib/supabase/actions'
+import { updateOrderStatusServer, updateSellerOrderItemsStatusServer } from '@/lib/supabase/actions'
 import { getSellerProductReviews } from '@/lib/supabase/reviews'
 
 /**
@@ -157,8 +157,10 @@ export default function SellerDashboardPage() {
   const handleUpdateStatus = async (orderId: string, newStatus: string) => {
     setUpdatingOrderId(orderId)
     try {
-      const result = await updateOrderStatusServer(orderId, newStatus)
+      // Use the new item-level status update to only update this seller's items
+      const result = await updateSellerOrderItemsStatusServer(orderId, newStatus)
       if (result.success) {
+        console.log('✅ Status updated for seller items:', result.updatedItems)
         await loadSellerOrders()
       } else {
         const errorMsg = result.error || 'Unknown error occurred'
